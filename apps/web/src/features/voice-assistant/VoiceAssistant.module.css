@@ -7,6 +7,7 @@
   align-items: flex-end;
   gap: 10px;
   max-width: calc(100vw - 32px);
+  flex-wrap: wrap;
 }
 
 .status {
@@ -35,6 +36,13 @@
   color: var(--fg-2);
 }
 
+.voiceSource {
+  display: block;
+  margin: -2px 0 4px 4px;
+  color: var(--fg-3);
+  font-size: 11px;
+}
+
 .actions {
   display: flex;
   gap: 8px;
@@ -53,6 +61,21 @@
 .confirm {
   border-color: var(--blue);
   background: var(--blue-soft);
+}
+
+.voiceMode {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  color: var(--fg-2);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.voiceMode:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .mic {
@@ -92,11 +115,37 @@
   outline-offset: 2px;
 }
 
+.typed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
 .typed input {
-  width: 220px;
+  width: min(220px, 48vw);
+  min-width: 0;
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--line-2);
   background: var(--bg-2);
   color: var(--fg-2);
+}
+
+@media (max-width: 480px) {
+  .dock {
+    right: 12px;
+    bottom: 12px;
+    gap: 8px;
+  }
+
+  .status {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .reply,
+  .heard {
+    overflow-wrap: anywhere;
+  }
 }

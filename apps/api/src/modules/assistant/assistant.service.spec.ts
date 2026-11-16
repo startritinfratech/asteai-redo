@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { HttpException } from '@nestjs/common';
+import Anthropic from '@anthropic-ai/sdk';
 import type { ConfigService } from '@nestjs/config';
 import type { User } from '@asteai/types';
 import { AssistantService } from './assistant.service';
@@ -58,6 +59,7 @@ describe('AssistantService', () => {
 
     const params = calls[0];
     assert.equal(params.model, 'claude-opus-5-5');
+    assert.equal(params.max_tokens, 900);
     assert.equal(params.fallbacks, 'default');
     assert.deepEqual(params.betas, ['server-side-fallback-2026-07-01']);
     const content = (params.messages as { content: string }[])[0].content;
@@ -83,6 +85,52 @@ describe('AssistantService', () => {
     const result = await svc.resolve(user, cmd);
     assert.equal(result.kind, 'clarify');
     assert.equal(result.targetId, null);
+  });
+
+  it('does not speak invented account or workflow facts when no page data was provided', async () => {
+    const { svc } = serviceReplying({
+      kind: 'answer', targetId: '', value: '', speech: 'Your payment is complete and your balance is ₹12,000.',
+    });
+    const result = await svc.resolve(user, cmd);
+    assert.equal(result.kind, 'clarify');
+    assert.equal(result.speech, "I don't have live page data to verify that. I can open the relevant section or help with its visible controls.");
+    assert.doesNotMatch(result.speech, /payment is complete|12,000/);
+  });
+
+  it('replaces untrusted model clarification text with a safe prompt', async () => {
+    const { svc } = serviceReplying({
+      kind: 'clarify', targetId: '', value: '', speech: 'Your profile was rejected. Which payment would you like to refund?',
+    });
+    const result = await svc.resolve(user, cmd);
+    assert.equal(result.kind, 'clarify');
+    assert.equal(result.speech, "I couldn't match that request to a visible control. What would you like me to open or do?");
+    assert.doesNotMatch(result.speech, /profile was rejected|refund/);
+  });
+
+  it('clarifies when valid JSON does not match the command schema', async () => {
+    const { svc } = serviceReplying({ kind: 'drop', targetId: 'route:requisitions', speech: 'Done.' });
+    assert.equal((await svc.resolve(user, cmd)).kind, 'clarify');
+  });
+
+  it('turns an upstream timeout into an actionable 504', async () => {
+    const svc = new AssistantService(config({ ANTHROPIC_API_KEY: 'test-key' }));
+    (svc as unknown as { client: unknown }).client = {
+      beta: { messages: { create: async () => { throw new Anthropic.APIConnectionTimeoutError(); } } },
+    };
+    await assert.rejects(svc.resolve(user, cmd), (err: HttpException) =>
+      err.getStatus() === 504 && err.message.includes('shorter command'));
+  });
+
+  it('sends the previous clarification with the current answer', async () => {
+    const { svc, calls } = serviceReplying({ kind: 'navigate', targetId: 'route:requisitions', value: '', speech: 'Opening Requisitions.' });
+    const result = await svc.resolve(user, {
+      ...cmd, utterance: 'Requisitions.',
+      clarification: { utterance: 'Show me hiring.', question: 'Requisitions or the application pipeline?' },
+    });
+    assert.equal(result.targetId, 'route:requisitions');
+    const content = (calls[0].messages as { content: string }[])[0].content;
+    assert.match(content, /<prior_clarification>.*Show me hiring.*Requisitions or the application pipeline/);
+    assert.match(content, /<utterance>Requisitions\.<\/utterance>/);
   });
 
   it('rejects a target of the wrong kind for the action', async () => {
