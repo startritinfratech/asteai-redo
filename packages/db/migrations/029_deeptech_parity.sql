@@ -172,10 +172,6 @@ CREATE INDEX IF NOT EXISTS idx_application_interviews_req ON application_intervi
 CREATE UNIQUE INDEX IF NOT EXISTS uq_application_interviews_open
   ON application_interviews(application_id) WHERE status IN ('scheduled', 'in_progress');
 
--- Re-application cooling period (deeptech reapply_after: 90, 180 or 240 days).
-ALTER TABLE requisitions ADD COLUMN IF NOT EXISTS reapply_after_days SMALLINT NOT NULL DEFAULT 150
-  CHECK (reapply_after_days BETWEEN 0 AND 365);
-
 -- ─── 4. Identity documents and education ─────────────────────────────────────
 CREATE TABLE IF NOT EXISTS document_verifications (
   id            UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),

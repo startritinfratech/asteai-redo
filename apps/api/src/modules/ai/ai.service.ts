@@ -75,6 +75,11 @@ export class AiService {
     return this.request<T>('POST', path, body, userToken, timeoutMs);
   }
 
+  /** multipart/form-data POST (file uploads) with the service API key. */
+  postForm<T>(path: string, form: FormData, timeoutMs = 60_000): Promise<T> {
+    return this.request<T>('POST', path, form, undefined, timeoutMs);
+  }
+
   /** GET from deeptech_ai with the service API key. */
   get<T>(path: string, timeoutMs = 30_000): Promise<T> {
     return this.request<T>('GET', path, undefined, undefined, timeoutMs);
@@ -84,7 +89,9 @@ export class AiService {
     method: 'GET' | 'POST', path: string, body: unknown, userToken: string | undefined, timeoutMs: number,
   ): Promise<T> {
     const headers: Record<string, string> = { 'x-api-key': this.apiKey };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    // fetch sets the multipart boundary itself.
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (userToken) headers.Authorization = `Bearer ${userToken}`;
 
     let res: Response;
@@ -92,7 +99,7 @@ export class AiService {
       res = await fetch(`${this.baseUrl}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {

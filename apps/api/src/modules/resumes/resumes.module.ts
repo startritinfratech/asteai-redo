@@ -50,5 +50,6 @@ import { AwsCredentialProvider } from './s3-presign';
       useFactory: (db, storage, extractor) => new ResumesService(db, storage, extractor),
     },
   ],
+  exports: [ResumesService],
 })
 export class ResumesModule {}

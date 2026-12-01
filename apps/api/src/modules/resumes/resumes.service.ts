@@ -120,6 +120,34 @@ export class ResumesService {
     } : null;
   }
 
+  /**
+   * A short-lived GET link to the user's newest PDF résumé, for deeptech_ai to read during
+   * an interview. Null without storage or a usable PDF.
+   */
+  async latestPdfUrl(userId: string, ttlSeconds = 1800): Promise<string | null> {
+    if (!this.storage) return null;
+    const { rows } = await this.db.query<{ object_key: string }>(
+      `SELECT object_key FROM resume_uploads WHERE user_id = $1 AND kind = 'pdf' AND status <> 'rejected'
+        ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+    );
+    if (!rows[0]) return null;
+    return presignS3Url({
+      method: 'GET', bucket: this.storage.bucket, region: this.storage.region, key: rows[0].object_key,
+      expiresInSeconds: ttlSeconds, credentials: await this.storage.credentials(),
+    });
+  }
+
+  /** The newest parsed résumé draft (the autofill extraction), or null. */
+  async latestDraft(userId: string): Promise<Record<string, unknown> | null> {
+    const { rows } = await this.db.query<{ autofill: Record<string, unknown> | null }>(
+      `SELECT autofill FROM resume_uploads WHERE user_id = $1 AND status = 'parsed' AND autofill IS NOT NULL
+        ORDER BY parsed_at DESC LIMIT 1`,
+      [userId],
+    );
+    return rows[0]?.autofill ?? null;
+  }
+
   private async download(storage: ResumeStorageConfig, key: string): Promise<Buffer> {
     const url = presignS3Url({
       method: 'GET', bucket: storage.bucket, region: storage.region, key, expiresInSeconds: 60, credentials: await storage.credentials(),

@@ -55,8 +55,9 @@ export class ApplicationsService {
 
   async apply(reqId: string, candidateId: string) {
     // An expired public posting no longer takes applications (the board already hides it).
-    const { rows: reqRows } = await this.db.query<{ tenant_id: string; status: string; approval_status: string }>(
-      `SELECT tenant_id, status, approval_status FROM requisitions WHERE id = $1 AND (expires_at IS NULL OR expires_at > NOW())`,
+    const { rows: reqRows } = await this.db.query<{ tenant_id: string; status: string; approval_status: string; reapply_after_days: number }>(
+      `SELECT tenant_id, status, approval_status, reapply_after_days FROM requisitions
+        WHERE id = $1 AND (expires_at IS NULL OR expires_at > NOW())`,
       [reqId],
     );
     // Only approved jobs take applications: the same gate as the public job board.
@@ -78,9 +79,32 @@ export class ApplicationsService {
         `SELECT * FROM applications WHERE requisition_id = $1 AND candidate_id = $2`,
         [reqId, candidateId],
       );
-      return mapApplicationRow(existing.rows[0]);
+      const prior = existing.rows[0];
+      if (prior?.stage === 'Rejected') return this.reapply(prior, Number(reqRows[0].reapply_after_days ?? 0));
+      return mapApplicationRow(prior);
     }
     return mapApplicationRow(rows[0]);
+  }
+
+  /**
+   * A rejected candidate may apply to the same job again once the job's cooling period
+   * (reapply_after_days, deeptech's reapply_after) has passed since the rejection; the old
+   * application starts over at Applied, keeping its history.
+   */
+  private async reapply(prior: ApplicationRow, coolingDays: number) {
+    const allowedAt = reapplyAllowedAt(prior, coolingDays);
+    if (allowedAt > new Date()) {
+      throw new ConflictException(
+        `You can apply to this job again from ${allowedAt.toLocaleDateString('en-IN', { dateStyle: 'medium' })}`,
+      );
+    }
+    const history = [...(prior.history ?? []), { t: Date.now(), stage: 'Applied', by: 'candidate', reason: 'Re-applied' }];
+    const { rows } = await this.db.query<ApplicationRow>(
+      `UPDATE applications SET stage = 'Applied', history = $2::jsonb, updated_at = NOW()
+        WHERE id = $1 AND stage = 'Rejected' RETURNING *`,
+      [prior.id, JSON.stringify(history)],
+    );
+    return mapApplicationRow(rows[0] ?? prior);
   }
 
   /**
@@ -143,4 +167,14 @@ export class ApplicationsService {
     );
     return rows;
   }
+}
+
+/** When a rejected application may be renewed: the rejection time plus the cooling period. */
+export function reapplyAllowedAt(
+  app: Pick<ApplicationRow, 'history' | 'created_at'> & { updated_at?: Date | string }, coolingDays: number,
+): Date {
+  const history = Array.isArray(app.history) ? app.history : [];
+  const rejected = [...history].reverse().find((h) => h?.stage === 'Rejected');
+  const at = rejected?.t ? new Date(rejected.t) : new Date(app.updated_at ?? app.created_at);
+  return new Date(at.getTime() + Math.max(0, coolingDays) * 86_400_000);
 }

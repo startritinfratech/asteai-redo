@@ -90,6 +90,12 @@ export interface TemplateData {
 
   'job-approval-decision': { firstName: string; jobTitle: string; decision: 'approved' | 'rejected'; note: string | null; path: string };
 
+  /** A company scheduled an AI interview for the candidate's application. `expiresOn` is formatted. */
+  'interview-invite': { firstName: string; companyName: string; jobTitle: string; expiresOn: string; path: string };
+
+  /** A one-time sign-in link; `path` is /auth/magic?token=… */
+  'magic-link': { firstName: string; path: string; expiresInMinutes: number };
+
   /** Recruiter outreach. Subject and body are the campaign's, already rendered as plain text. */
   'outreach': { subject: string; body: string; companyName: string; unsubscribePath: string };
 }
@@ -473,6 +479,28 @@ const TEMPLATES: { [K in TemplateName]: Renderer<TemplateData[K]> } = {
     ],
     baseUrl,
     { path, label: 'Open the requisition' },
+  ),
+
+  'interview-invite': ({ firstName, companyName, jobTitle, expiresOn, path }, baseUrl) => notice(
+    `Your AI interview for ${oneLine(jobTitle)}`,
+    firstName,
+    [
+      `${companyName} would like you to take a short AI voice interview for "${jobTitle}".`,
+      `It takes about 20 minutes. Use a quiet room, a working microphone and camera. Please take it before ${expiresOn}.`,
+    ],
+    baseUrl,
+    { path, label: 'Start the interview' },
+  ),
+
+  'magic-link': ({ firstName, path, expiresInMinutes }, baseUrl) => notice(
+    'Your AsteAI sign-in link',
+    firstName,
+    [
+      'Use the button below to sign in to AsteAI. No password needed.',
+      `The link works once and expires in ${expiresInMinutes} minutes. If you didn’t ask for it, you can ignore this email.`,
+    ],
+    baseUrl,
+    { path, label: 'Sign in' },
   ),
 
   'outreach': ({ subject, body, companyName, unsubscribePath }, baseUrl) => {
