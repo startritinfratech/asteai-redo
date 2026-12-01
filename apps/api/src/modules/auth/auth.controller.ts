@@ -12,7 +12,9 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { LogoutDto } from './dto/logout.dto';
-import { SendOtpDto, VerifyOtpDto } from './dto/signup-otp.dto';
+import { MagicLinkDto, MagicLinkVerifyDto, SendOtpDto, VerifyOtpDto } from './dto/signup-otp.dto';
+import { MagicLinkService } from './magic-link.service';
+import { BotCheckService } from '../../common/security/bot-check.service';
 import { SignupOtpService } from './signup-otp.service';
 import { OptionalJwtGuard } from './optional-jwt.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -30,6 +32,8 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly twoFactor: TwoFactorService,
     private readonly signupOtp: SignupOtpService,
+    private readonly magicLink: MagicLinkService,
+    private readonly botCheck: BotCheckService,
     config: ConfigService,
   ) {
     this.cookies = cookieSettings(config);
@@ -56,6 +60,24 @@ export class AuthController {
   @ApiOperation({ summary: 'Check a sign-up code; returns the otpTicket POST /auth/register accepts' })
   verifyOtp(@Body() dto: VerifyOtpDto) {
     return this.signupOtp.verify(dto.email, dto.code);
+  }
+
+  @Post('magic-link')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ short: { ttl: 60_000, limit: 3 } })
+  @ApiOperation({ summary: 'Email a one-time sign-in link (same answer whether or not the address is registered)' })
+  async sendMagicLink(@Body() dto: MagicLinkDto, @Req() req: Request) {
+    // A bot gets the same answer and no email.
+    if ((await this.botCheck.check(dto, req.ip ?? null)) === 'drop') return { sent: true };
+    return this.magicLink.send(dto.email);
+  }
+
+  @Post('magic-link/verify')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ short: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Sign in with an emailed link; may answer with a 2FA challenge like /auth/login' })
+  verifyMagicLink(@Body() dto: MagicLinkVerifyDto, @Req() req: Request) {
+    return this.magicLink.verify(dto.token, sessionMetaFrom(req));
   }
 
   @Post('login')

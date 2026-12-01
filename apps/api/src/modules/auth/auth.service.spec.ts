@@ -32,7 +32,7 @@ function fakePool(replies: { rows: unknown[] }[]) {
 
 const svcFor = (pool: Pool) => new AuthService(pool, {} as JwtService, {} as ConfigService, {} as EmailService);
 const controllerFor = (pool: Pool) =>
-  new AuthController(svcFor(pool), {} as TwoFactorService, {} as never, fakeConfig({ COOKIE_SECURE: 'true' }));
+  new AuthController(svcFor(pool), {} as TwoFactorService, {} as never, {} as never, {} as never, fakeConfig({ COOKIE_SECURE: 'true' }));
 
 /** A response that records cleared cookies, and a request carrying `cookies`. */
 function fakeHttp(cookies: Record<string, string> = {}) {

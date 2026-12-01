@@ -90,7 +90,7 @@ export class ExpertInterviewsService implements OnModuleInit {
       const { rows } = await this.db.query(`SELECT user_id FROM expert_interviews WHERE id = $1`, [ref]);
       return rows[0]?.user_id ?? null;
     });
-    this.billing.registerOrderHandler(CERTIFICATE_ORDER_PURPOSE, (o) => this.settleRazorpay(o.orderId, o.paymentId, o.paidMinor));
+    this.billing.registerOrderHandler(CERTIFICATE_ORDER_PURPOSE, (o) => this.settleOrder(o.orderId, o.paymentId, o.paidMinor));
   }
 
   // ── Starting ──────────────────────────────────────────────────────────────
@@ -356,13 +356,13 @@ export class ExpertInterviewsService implements OnModuleInit {
       `SELECT interview_id, user_id FROM certificate_purchases WHERE provider_order_id = $1`, [orderId],
     );
     if (!rows[0] || rows[0].user_id !== user.id || rows[0].interview_id !== id) throw new NotFoundException('Unknown order');
-    const outcome = await this.settleRazorpay(orderId, paymentId);
+    const outcome = await this.settleOrder(orderId, paymentId);
     if (outcome === 'refused') throw new BadRequestException('The payment does not match this order');
     return this.certificateStatus(user, id);
   }
 
-  /** Idempotent: settles a pending Razorpay certificate order once. */
-  private async settleRazorpay(orderId: string, paymentId: string, paidMinor?: number) {
+  /** Idempotent: settles a pending certificate order (Razorpay or PayPal) once. */
+  async settleOrder(orderId: string, paymentId: string, paidMinor?: number) {
     return withTransaction(this.db, async (c) => {
       const { rows } = await c.query(
         `SELECT * FROM certificate_purchases WHERE provider_order_id = $1 FOR UPDATE`, [orderId],

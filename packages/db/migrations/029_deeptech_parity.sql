@@ -369,6 +369,14 @@ CREATE TABLE IF NOT EXISTS external_matches (
 CREATE INDEX IF NOT EXISTS idx_external_matches_user ON external_matches(user_id, status, score DESC);
 ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS external_match_optout BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- People found off-platform who asked not to be suggested (deeptech /public/external-optout).
+CREATE TABLE IF NOT EXISTS external_optouts (
+  id          UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
+  -- SHA-256 of the lower-cased email or profile URL; the value itself is not kept.
+  value_hash  CHAR(64)      NOT NULL UNIQUE,
+  created_at  TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
 -- Hourly contracts: time entries the expert logs and the buyer approves, and sprint work logs.
 CREATE TABLE IF NOT EXISTS time_entries (
   id             UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),

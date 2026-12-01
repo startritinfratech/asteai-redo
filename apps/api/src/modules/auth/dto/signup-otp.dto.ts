@@ -9,6 +9,14 @@ export class SendOtpDto extends BotCheckDto {
   @ApiProperty() @Transform(lowerTrim) @IsEmail() @MaxLength(254) email: string;
 }
 
+export class MagicLinkDto extends BotCheckDto {
+  @ApiProperty() @Transform(lowerTrim) @IsEmail() @MaxLength(254) email: string;
+}
+
+export class MagicLinkVerifyDto {
+  @ApiProperty() @IsString() @Matches(/^[A-Za-z0-9_-]{20,100}$/) token: string;
+}
+
 export class VerifyOtpDto {
   @ApiProperty() @Transform(lowerTrim) @IsEmail() @MaxLength(254) email: string;
   @ApiProperty({ example: '042917' }) @IsString() @Matches(/^\d{6}$/, { message: 'code must be 6 digits' }) code: string;
