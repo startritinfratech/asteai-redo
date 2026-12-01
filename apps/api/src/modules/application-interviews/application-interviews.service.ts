@@ -328,7 +328,9 @@ export class ApplicationInterviewsService implements OnModuleInit {
     if (dob) form.append('dob', dob);
     form.append('candidate_profile_id', user.id);
     form.append('avatar_url', rows[0].avatar_url);
-    const result = await this.ai.postForm<Record<string, any>>('/api/candidate/verify_doc', form, 90_000);
+    const result = await this.ai.postForm<{ verified?: boolean; doc_type?: unknown; face?: unknown; text?: unknown; flags?: unknown }>(
+      '/api/candidate/verify_doc', form, 90_000,
+    );
 
     const verified = Boolean(result?.verified);
     await this.db.query(

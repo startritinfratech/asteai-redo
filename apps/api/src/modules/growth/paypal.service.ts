@@ -71,6 +71,8 @@ export class PaypalService {
     return this.token.value;
   }
 
+  // PayPal JSON, read field by field below.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private async call(url: string, init: RequestInit): Promise<any> {
     let res: Response;
     try {

@@ -25,6 +25,8 @@ type Http = typeof fetch;
 
 const timeout = () => AbortSignal.timeout(20_000);
 
+// Provider JSON, read field by field by the callers.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function json(res: Response, what: string): Promise<any> {
   const body = await res.json().catch(() => null);
   if (!res.ok) {
@@ -93,6 +95,7 @@ export async function connect(
       const list = Array.isArray(pages?.data) ? pages.data : [];
       if (!list.length) throw new SocialProviderError('This Facebook account manages no pages to post to');
       // Page tokens from a long-lived user token do not expire.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return list.slice(0, 10).map((p: any) => ({
         externalId: String(p.id), displayName: String(p.name ?? 'Facebook page'),
         accessToken: String(p.access_token), refreshToken: null, expiresAt: null,

@@ -1,5 +1,5 @@
 // pdfkit is `module.exports = PDFDocument` (see certificates/certificate-pdf.ts).
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const PDFDocument = require('pdfkit');
 
 export interface InterviewReport {
