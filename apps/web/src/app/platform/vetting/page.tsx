@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { errorMessage } from '@/lib/api';
+import { RoleGate } from '@/components/RoleGate';
 import { Button, Empty, Field, PageHeader, Panel, Tag } from '@/components/ui';
 import { expertApi, when } from '@/features/parity/api';
 import styles from '@/features/parity/parity.module.css';
@@ -18,6 +19,10 @@ const TAG = { completed: ['Completed', 'mint'], in_progress: ['In progress', 'am
 
 /** Expert vetting interviews (deeptech AIRecruitmentAgent): a voice interview on your profile. */
 export default function VettingPage() {
+  return <RoleGate roles={['Freelancer']} title="Expert Vetting Interview"><Vetting /></RoleGate>;
+}
+
+function Vetting() {
   const router = useRouter();
   const { data, error, isLoading } = useSWR('/expert-interviews', expertApi.list);
   const { data: certs } = useSWR('/expert-interviews/certificates', expertApi.certificates);

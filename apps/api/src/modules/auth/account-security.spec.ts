@@ -78,7 +78,7 @@ interface UserRec {
   id: string; email: string; email_canonical: string; first_name: string; last_name: string; role: string;
   password_hash: string | null; account_status: string; deleted_at: Date | null; email_verified: boolean;
   is_banned: boolean; is_suspended: boolean; suspended_until: Date | null; password_changed_at: Date | null;
-  two_factor_enabled: boolean;
+  two_factor_enabled: boolean; last_logout?: Date | null;
 }
 interface TokenRec { user_id: string; purpose: string; token_hash: string; expires_at: Date; used_at: Date | null }
 interface TotpRec {
@@ -138,11 +138,14 @@ class FakeDb {
     if (/^SELECT .* FROM user_accounts WHERE id = \$1 AND account_status = 'active'/.test(sql)) {
       return out(this.users.filter((u) => {
         if (u.id !== p[0] || !this.active(u)) return false;
-        // tokenNotRevokedSql(2, 3): exact milliseconds with iatMs ($2), whole seconds without.
-        if (/WHEN \$2::double precision IS NULL/.test(sql) && u.password_changed_at) {
+        // tokenNotRevokedSql(2, 3): exact milliseconds with iatMs ($2), whole seconds without,
+        // against the later of the password change and the last sign-out.
+        const times = [u.password_changed_at, u.last_logout].filter((d): d is Date => !!d).map((d) => d.getTime());
+        if (/WHEN \$2::double precision IS NULL/.test(sql) && times.length) {
+          const revokedAt = Math.max(...times);
           return p[1] === null
-            ? Math.floor(u.password_changed_at.getTime() / 1000) <= Number(p[2])
-            : u.password_changed_at.getTime() <= Number(p[1]);
+            ? Math.floor(revokedAt / 1000) <= Number(p[2])
+            : revokedAt <= Number(p[1]);
         }
         return true;
       }).map((u) => this.userView(u)));
@@ -150,7 +153,15 @@ class FakeDb {
     if (/^SELECT password_hash FROM user_accounts WHERE id = \$1/.test(sql)) {
       return out(this.users.filter((u) => u.id === p[0] && !u.deleted_at).map((u) => ({ password_hash: u.password_hash })));
     }
-    if (/^UPDATE user_accounts SET last_login/.test(sql)) return out([]);
+    if (/^UPDATE user_accounts SET last_login/.test(sql)) {
+      const u = this.users.find((x) => x.id === p[0]);
+      return out(u ? [{ last_logout: u.last_logout ?? null }] : []);
+    }
+    if (/^UPDATE user_accounts SET last_logout = NOW\(\)/.test(sql)) {
+      const u = this.users.find((x) => x.id === p[0]);
+      if (u) u.last_logout = new Date(Date.now() + this.clockSkewMs);
+      return out([], u ? 1 : 0);
+    }
     if (/^UPDATE user_accounts SET password_hash = \$2, password_changed_at = NOW\(\), email_verified = TRUE/.test(sql)) {
       const u = this.users.find((x) => x.id === p[0] && this.active(x));
       if (!u) return out([]);
@@ -441,6 +452,32 @@ describe('password reset', () => {
     assert.equal((await t.strategy.validate(payload)).id, u.id);
     u.password_changed_at = new Date(Date.now() + 2000); // a reset after the token was issued
     await assert.rejects(t.strategy.validate(payload), UnauthorizedException);
+  });
+});
+
+// ── Sign-out ──────────────────────────────────────────────────────────────────
+
+describe('sign-out', () => {
+  let t: ReturnType<typeof setup>;
+  beforeEach(() => { t = setup(); });
+
+  it('revokes the access token as well as the refresh tokens', async () => {
+    const u = t.db.addUser({ email: 'a@example.test' });
+    const payload = t.jwt.verify((await t.auth.login(asUser(u))).accessToken);
+    assert.equal((await t.strategy.validate(payload)).id, u.id);
+    await t.auth.logout(u.id);
+    assert.equal(t.db.refresh.filter((r) => !r.revoked).length, 0);
+    await assert.rejects(t.strategy.validate(payload), UnauthorizedException);
+  });
+
+  it('signing in again right after works, even when the database clock runs ahead', async () => {
+    const u = t.db.addUser({ email: 'a@example.test' });
+    await t.auth.login(asUser(u));
+    t.db.clockSkewMs = 50;
+    await t.auth.logout(u.id);
+    const fresh = t.jwt.verify((await t.auth.login(asUser(u))).accessToken);
+    assert.ok(fresh.iatMs > u.last_logout!.getTime());
+    assert.equal((await t.strategy.validate(fresh)).id, u.id);
   });
 });
 

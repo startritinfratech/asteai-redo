@@ -25,8 +25,8 @@ async function loadJob(id: string): Promise<PublicJob | null> {
   }
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const job = await loadJob(params.id);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const job = await loadJob((await params).id);
   if (!job) return { title: 'Open role', robots: { index: false } };
   const description = `${job.title} at ${job.company.name} · ${LOCATION_TYPE_LABEL[job.locationType]}${job.location ? `, ${job.location}` : ''}. Apply on ASTEAI.`;
   return {
@@ -37,7 +37,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   };
 }
 
-export default async function JobDetailPage({ params }: { params: { id: string } }) {
+export default async function JobDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const job = await loadJob(params.id);
 
   if (!job) {

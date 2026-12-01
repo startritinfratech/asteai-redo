@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import { useAuthStore } from '@/store/auth';
+import { RoleGate } from '@/components/RoleGate';
 import { api, errorMessage, fetcher } from '@/lib/api';
 import type { LedgerEntry, Tenant } from '@asteai/types';
 import { Button, Chips, Empty, KPI, PageHeader, Panel, Tag } from '@/components/ui';
@@ -11,6 +12,11 @@ const AMOUNTS = [250, 500, 1000, 2500] as const;
 const AMOUNT_OPTIONS = AMOUNTS.map((a) => ({ id: String(a), label: `+${a} Credits` }));
 
 export default function BillingPage() {
+  // GET /ledger is Employer/Admin only; other roles have the Wallet page instead.
+  return <RoleGate roles={['Employer', 'Admin']} title="Billing & Credits"><Billing /></RoleGate>;
+}
+
+function Billing() {
   const tenantId = useAuthStore((s) => s.user?.tenantId);
   // Granting credits is an Admin-only API action; self-serve purchases need payments.
   const isAdmin = useAuthStore((s) => s.user?.role === 'Admin');

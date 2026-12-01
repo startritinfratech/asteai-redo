@@ -48,6 +48,8 @@ const LEGACY_REDIRECTS = [
   // ── Auth ────────────────────────────────────────────────────────────────
   r('/login', '/auth/login'),
   r('/register', '/auth/register'),
+  r('/signup', '/auth/register'),
+  r('/auth/signup', '/auth/register'),
   r('/forgot-password', '/auth/forgot'),
   r('/reset-password', '/auth/reset'),
   r('/verify-otp', '/auth/verify-email'),

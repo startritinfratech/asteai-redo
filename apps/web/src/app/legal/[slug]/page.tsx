@@ -14,11 +14,13 @@ function isSlug(slug: string): slug is LegalSlug {
   return LEGAL_DOCS.some((d) => d.slug === slug);
 }
 
-export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   return isSlug(params.slug) ? legalMetadata(params.slug) : {};
 }
 
-export default function LegalPage({ params }: { params: { slug: string } }) {
+export default async function LegalPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   if (!isSlug(params.slug)) notFound();
   return <LegalDocument slug={params.slug} />;
 }

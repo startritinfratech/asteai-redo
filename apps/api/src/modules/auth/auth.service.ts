@@ -73,10 +73,17 @@ export class AuthService {
    *
    * The access token carries `iatMs` (see JwtPayload). `notBefore` is a password change
    * this token must postdate even if this server's clock lags the database's (the device
-   * that changed the password gets its new token straight away).
+   * that changed the password gets its new token straight away). The same applies to the
+   * last sign-out, read back from the database, so signing in right after signing out works
+   * even when the database clock runs ahead.
    */
   async login(user: User, meta: SessionMeta = {}, notBefore?: Date | null): Promise<AuthTokens> {
-    const iatMs = Math.max(Date.now(), notBefore ? new Date(notBefore).getTime() + 1 : 0);
+    const { rows: seen } = await this.db.query<{ last_logout: Date | null }>(
+      `UPDATE user_accounts SET last_login = NOW() WHERE id = $1 RETURNING last_logout`,
+      [user.id],
+    );
+    const after = (d?: Date | null) => (d ? new Date(d).getTime() + 1 : 0);
+    const iatMs = Math.max(Date.now(), after(notBefore), after(seen[0]?.last_logout));
     const payload: JwtPayload = { sub: user.id, role: user.role, tenantId: user.tenantId, iatMs };
     const accessToken = this.jwtService.sign(payload);
 
@@ -87,7 +94,6 @@ export class AuthService {
        VALUES ($1, $2, $3, $4, $5, COALESCE($6::timestamptz, NOW())) RETURNING id`,
       [user.id, await bcrypt.hash(secret, REFRESH_TOKEN_ROUNDS), expiresAt, meta.userAgent ?? null, meta.ip ?? null, meta.sessionStartedAt ?? null],
     );
-    await this.db.query(`UPDATE user_accounts SET last_login = NOW() WHERE id = $1`, [user.id]);
 
     return { accessToken, refreshToken: `${rows[0].id}.${secret}`, user };
   }

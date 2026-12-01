@@ -1,5 +1,6 @@
 'use client';
 
+import { use } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
 import { Empty, PageHeader } from '@/components/ui';
@@ -15,8 +16,8 @@ const PAGE_SIZE = 12;
  * In-app expert search: the public directory (GET /experts, approved profiles only, no
  * emails) with the same filters, kept in the URL. Cards open the public profile.
  */
-export default function ExpertsPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
-  const filters = parseFilters(searchParams);
+export default function ExpertsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const filters = parseFilters(use(searchParams));
   const query = filtersToQuery(filters);
   const key = `/experts${query ? `${query}&` : '?'}pageSize=${PAGE_SIZE}`;
   const { data, error, isLoading } = useSWR<ExpertPage>(key, fetcher, { keepPreviousData: true });

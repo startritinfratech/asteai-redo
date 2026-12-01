@@ -25,7 +25,10 @@ import { CreditsWallet } from '@/features/credits';
 export default function WalletPage() {
   const role = useAuthStore((s) => s.user?.role);
   const isExpert = role === 'Freelancer';
-  const { data: wallet, error } = useSWR<WalletBalances>(WALLET_KEY, fetcher);
+  // Escrow money only exists for experts, buyers and admins (the API's /ledger/wallet roles);
+  // everyone else (e.g. a candidate sent here by /pricing's Pro upgrade) sees credits only.
+  const hasMoney = role === 'Freelancer' || role === 'Buyer' || role === 'Admin';
+  const { data: wallet, error } = useSWR<WalletBalances>(hasMoney ? WALLET_KEY : null, fetcher);
   const { data: entries } = useSWR<LedgerEntry[]>(LEDGER_ENTRIES_KEY, fetcher);
   const { data: account, mutate: mutateAccount } = useSWR<PayoutAccount | null>(isExpert ? PAYOUT_ACCOUNT_KEY : null, fetcher);
   const { data: overview } = useSWR<PayoutOverview>(isExpert ? PAYOUTS_KEY : null, fetcher);
@@ -55,11 +58,13 @@ export default function WalletPage() {
 
       <CreditsWallet focusUpgrade={focusUpgrade} />
 
-      <h2 className={styles.sectionTitle}>
-        {isExpert ? 'Earnings & payouts' : 'Payments & escrow'}
-      </h2>
+      {hasMoney && (
+        <h2 className={styles.sectionTitle}>
+          {isExpert ? 'Earnings & payouts' : 'Payments & escrow'}
+        </h2>
+      )}
 
-      {error && <Empty message="Could not load your wallet." />}
+      {hasMoney && error && <Empty message="Could not load your wallet." />}
 
       {wallet && isExpert && (
         <div className={styles.kpis}>

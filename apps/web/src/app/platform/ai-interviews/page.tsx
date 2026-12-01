@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { api } from '@/lib/api';
+import { RoleGate } from '@/components/RoleGate';
 import { Tag, Empty, PageHeader, Chips } from '@/components/ui';
 import { statusTag, toNumber, type InterviewStatus } from '@/lib/interviews';
 import styles from '../studio/studio.module.css';
@@ -38,6 +39,10 @@ const show = (v: string | null) => {
 };
 
 export default function AdminInterviewsPage() {
+  return <RoleGate roles={['Admin']} title="AI Interviews"><AdminInterviews /></RoleGate>;
+}
+
+function AdminInterviews() {
   const [filter, setFilter] = useState<Filter>('all');
   const { data, isLoading, error } = useSWR(['/interviews/admin/mock', filter], () =>
     api.get<AdminRow[]>('/interviews/admin/mock', { status: filter === 'all' ? undefined : filter, limit: 100 }),

@@ -1,5 +1,6 @@
 'use client';
 
+import { use } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
 import { Empty, PageHeader } from '@/components/ui';
@@ -13,8 +14,8 @@ const BASE_PATH = '/platform/sourcing';
 const PAGE_SIZE = 12;
 
 /** Find Top Experts: AI / voice search (metered) on top of the free, filterable directory. */
-export default function FindExpertsPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
-  const filters = parseFilters(searchParams);
+export default function FindExpertsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const filters = parseFilters(use(searchParams));
   const query = filtersToQuery(filters);
   const { data, error, isLoading } = useSWR<ExpertPage>(`/experts${query ? `${query}&` : '?'}pageSize=${PAGE_SIZE}`, fetcher, { keepPreviousData: true });
 

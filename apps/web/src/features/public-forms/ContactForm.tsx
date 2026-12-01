@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type JSX } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { clsx } from 'clsx';
 import { FORM_LIMITS } from '@asteai/types';

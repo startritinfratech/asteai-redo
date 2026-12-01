@@ -13,5 +13,12 @@
     "test": "bun run --filter '*' test",
     "seed": "bun run --filter @asteai/db seed",
     "setup": "bash scripts/dev-setup.sh"
+  },
+  "overrides": {
+    "multer": "2.5.0",
+    "lodash": "4.18.1",
+    "postcss": "8.5.34",
+    "body-parser": "1.20.9",
+    "js-yaml": "4.3.2"
   }
 }

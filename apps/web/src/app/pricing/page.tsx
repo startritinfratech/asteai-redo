@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { clsx } from 'clsx';
 import type { CreditCost, Plan, PlanAudience, PublicCreditSettings } from '@asteai/types';
 import { PageHero, PageShell } from '@/features/marketing/PageShell';
-import { PrimaryCta, ProPlanCta, REGISTER_PATH } from '@/features/marketing/AuthAwareActions';
+import { PrimaryCta, ProPlanCta } from '@/features/marketing/AuthAwareActions';
+import { REGISTER_PATH } from '@/lib/routes';
 import { Bullets } from '@/features/marketing/sections';
 import marketing from '@/features/marketing/marketing.module.css';
 import page from '@/features/marketing/pages.module.css';
@@ -15,8 +16,8 @@ import { faqLd } from '@/features/marketing/structuredData';
 type SearchParams = Record<string, string | string[] | undefined>;
 const audienceOf = (sp: SearchParams): PlanAudience => (sp.audience === 'employer' ? 'employer' : 'individual');
 
-export function generateMetadata({ searchParams }: { searchParams: SearchParams }): Metadata {
-  const employer = audienceOf(searchParams) === 'employer';
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const employer = audienceOf(await searchParams) === 'employer';
   return {
     title: { absolute: employer ? 'Employer Pricing — ASTEAI Hire' : 'Pricing & Delivery Plans | ASTEAI' },
     description: employer
@@ -73,8 +74,8 @@ const costLabel = (c: CreditCost) =>
 const costRupees = (c: CreditCost) =>
   c.costMax ? `₹${c.cost * RUPEES_PER_CREDIT}–₹${c.costMax * RUPEES_PER_CREDIT}` : `₹${c.cost * RUPEES_PER_CREDIT}`;
 
-export default async function PricingPage({ searchParams }: { searchParams: SearchParams }) {
-  const audience = audienceOf(searchParams);
+export default async function PricingPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const audience = audienceOf(await searchParams);
   // Each read falls back on its own (plans can show without the cost table and vice versa).
   // Both settle before rendering: a still-pending rejected fetch would otherwise break the
   // streamed response when the API is down.

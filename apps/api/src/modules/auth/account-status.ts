@@ -44,7 +44,9 @@ export interface TokenIssueTimes {
 
 /**
  * SQL condition (on `user_accounts`, unaliased) for an access token issued after the last
- * password change or reset, so a change signs out every older token.
+ * password change or reset and after the last sign-out, so either one signs out every older
+ * token (a sign-out used to revoke only refresh tokens, leaving the access token usable
+ * until it expired).
  *
  * `$<msParam>` is the token's `iatMs` claim (milliseconds) or NULL and `$<secParam>` its JWT
  * `iat` (seconds); build both with tokenIssueParams(). With `iatMs` the comparison is exact
@@ -53,10 +55,12 @@ export interface TokenIssueTimes {
  * truncated to the second, must not be after `iat`).
  */
 export function tokenNotRevokedSql(msParam: number, secParam: number): string {
-  return `(password_changed_at IS NULL OR CASE
+  // GREATEST ignores NULLs, so this is NULL only when neither event has happened.
+  const revokedAt = 'GREATEST(password_changed_at, last_logout)';
+  return `(${revokedAt} IS NULL OR CASE
             WHEN $${msParam}::double precision IS NULL
-              THEN date_trunc('second', password_changed_at) <= to_timestamp($${secParam}::double precision)
-            ELSE password_changed_at <= to_timestamp($${msParam}::double precision / 1000) END)`;
+              THEN date_trunc('second', ${revokedAt}) <= to_timestamp($${secParam}::double precision)
+            ELSE ${revokedAt} <= to_timestamp($${msParam}::double precision / 1000) END)`;
 }
 
 /** The [iatMs or null, iat or 0] parameters for tokenNotRevokedSql(). */

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { ContactForm } from '@/features/public-forms/ContactForm';
 import { PageHero, PageShell } from '@/features/marketing/PageShell';
-import { REGISTER_PATH } from '@/features/marketing/AuthAwareActions';
+import { REGISTER_PATH } from '@/lib/routes';
 import marketing from '@/features/marketing/marketing.module.css';
 import page from '@/features/marketing/pages.module.css';
 

@@ -27,8 +27,8 @@ function parse(sp: SearchParams) {
   };
 }
 
-export function generateMetadata({ searchParams }: { searchParams: SearchParams }): Metadata {
-  const f = parse(searchParams);
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const f = parse(await searchParams);
   const filtered = Boolean(f.q || f.category || f.sort !== 'relevance' || f.page > 1);
   return {
     title: 'DeepTech Gigs & Services',
@@ -38,8 +38,8 @@ export function generateMetadata({ searchParams }: { searchParams: SearchParams 
   };
 }
 
-export default async function PublicServicesPage({ searchParams }: { searchParams: SearchParams }) {
-  const f = parse(searchParams);
+export default async function PublicServicesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const f = parse(await searchParams);
   let data: ServicePage | null = null;
   let failed = false;
   try {

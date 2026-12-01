@@ -6,11 +6,9 @@
  */
 import Link from 'next/link';
 import { clsx } from 'clsx';
-import { LOGIN_PATH, ROLE_HOME } from '@/lib/routes';
+import { LOGIN_PATH, REGISTER_PATH, ROLE_HOME } from '@/lib/routes';
 import { useAuthHydrated, useAuthStore } from '@/store/auth';
 import styles from './marketing.module.css';
-
-export const REGISTER_PATH = '/auth/register';
 
 function useDashboardHref(): string | null {
   const hydrated = useAuthHydrated();

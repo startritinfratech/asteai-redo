@@ -24,8 +24,8 @@ function parse(sp: SearchParams) {
   };
 }
 
-export function generateMetadata({ searchParams }: { searchParams: SearchParams }): Metadata {
-  const f = parse(searchParams);
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const f = parse(await searchParams);
   return {
     title: { absolute: 'Explore Open Jobs — ASTEAI Verified Opportunities' },
     description: 'Browse technical, professional and frontline roles. Pre-assessed candidates get prioritised placement and fast-track interviews.',
@@ -34,8 +34,8 @@ export function generateMetadata({ searchParams }: { searchParams: SearchParams 
   };
 }
 
-export default async function JobsPage({ searchParams }: { searchParams: SearchParams }) {
-  const f = parse(searchParams);
+export default async function JobsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const f = parse(await searchParams);
   let data: PublicJobPage | null = null;
   let failed = false;
   try {

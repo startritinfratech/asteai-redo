@@ -1,5 +1,6 @@
 'use client';
 
+import { use } from 'react';
 import useSWR from 'swr';
 import type { GigOrder } from '@asteai/types';
 import { fetcher } from '@/lib/api';
@@ -10,8 +11,8 @@ import { DeliverableFiles, WorkLog } from '@/features/sourcing/Deliverables';
 const ROUTES = { orders: '/platform/sourcing/orders', contracts: '/platform/sourcing/contracts' };
 
 /** One order: status, delivery and review actions, deliverable files and the work log. */
-export default function SourcingOrderPage({ params }: { params: { id: string } }) {
-  const id = decodeURIComponent(params.id);
+export default function SourcingOrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const id = decodeURIComponent(use(params).id);
   const userId = useAuthStore((s) => s.user?.id);
   const { data: order } = useSWR<GigOrder>(orderKey(id), fetcher);
   const isExpert = !!order && order.expertId === userId;

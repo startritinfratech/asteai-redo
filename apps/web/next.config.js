@@ -14,7 +14,8 @@ const nextConfig = {
     // App Router is the default in Next 14
   },
   images: {
-    domains: ['asteai.com'],
+    // remotePatterns (not the deprecated `domains`): https only, this host only.
+    remotePatterns: [{ protocol: 'https', hostname: 'asteai.com' }],
   },
   poweredByHeader: false,
   async headers() {

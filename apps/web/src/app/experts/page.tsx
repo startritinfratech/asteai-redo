@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { PageHero, PageShell } from '@/features/marketing/PageShell';
 import marketing from '@/features/marketing/marketing.module.css';
 import { ExpertCardView, ExpertFiltersForm, Pager } from '@/features/profiles/ExpertDirectory';
@@ -9,8 +10,8 @@ import styles from '@/features/profiles/profiles.module.css';
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-export function generateMetadata({ searchParams }: { searchParams: SearchParams }): Metadata {
-  const f = parseFilters(searchParams);
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const f = parseFilters(await searchParams);
   const topic = f.q || f.skill || f.domain;
   const filtered = Object.values(f).some((v) => v !== undefined);
   return {
@@ -23,8 +24,8 @@ export function generateMetadata({ searchParams }: { searchParams: SearchParams 
   };
 }
 
-export default async function ExpertsPage({ searchParams }: { searchParams: SearchParams }) {
-  const filters = parseFilters(searchParams);
+export default async function ExpertsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const filters = parseFilters(await searchParams);
   let result: ExpertPage | null = null;
   let failure: string | null = null;
   try {
@@ -47,7 +48,7 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Sear
               <h2 id="results-h" className={styles.muted} aria-live="polite">
                 {result ? `${result.total} expert${result.total === 1 ? '' : 's'}` : 'Experts'}
               </h2>
-              {filtersToQuery({ ...filters, page: undefined }) && <a href="/experts" className={styles.muted}>Clear filters</a>}
+              {filtersToQuery({ ...filters, page: undefined }) && <Link href="/experts" className={styles.muted}>Clear filters</Link>}
             </div>
             {failure && <div className={styles.emptyBox} role="alert">{failure} Please try again shortly.</div>}
             {result && result.items.length === 0 && (

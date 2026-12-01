@@ -1,5 +1,6 @@
 'use client';
 
+import { use } from 'react';
 import useSWR from 'swr';
 import type { Contract } from '@asteai/types';
 import { fetcher } from '@/lib/api';
@@ -14,8 +15,8 @@ import { EscrowTracker } from '@/features/sourcing/EscrowTracker';
  * deliverable files and invoices on top; the full contract (signing, terms, cancellation)
  * below.
  */
-export default function SourcingContractPage({ params }: { params: { id: string } }) {
-  const id = decodeURIComponent(params.id);
+export default function SourcingContractPage({ params }: { params: Promise<{ id: string }> }) {
+  const id = decodeURIComponent(use(params).id);
   const userId = useAuthStore((s) => s.user?.id);
   const { data: contract, error, mutate } = useSWR<Contract>(contractKey(id), fetcher);
   if (error) return <Empty message="Could not load this contract." />;

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PrimaryCta, REGISTER_PATH } from '@/features/marketing/AuthAwareActions';
+import { PrimaryCta } from '@/features/marketing/AuthAwareActions';
+import { REGISTER_PATH } from '@/lib/routes';
 import { PageHero, PageShell } from '@/features/marketing/PageShell';
 import marketing from '@/features/marketing/marketing.module.css';
 import s from '@/features/marketing/public.module.css';

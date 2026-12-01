@@ -8,9 +8,10 @@ import { PrivateExpertPreview } from '@/features/profiles/PrivateExpertPreview';
 import { fetchExpert } from '@/features/profiles/server';
 import styles from '@/features/profiles/profiles.module.css';
 
-interface Props { params: { id: string } }
+interface Props { params: Promise<{ id: string }> }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const expert = await fetchExpert(params.id).catch(() => null);
   if (!expert) return { title: 'Expert profile', robots: { index: false } };
   return {
@@ -20,7 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ExpertPage({ params }: Props) {
+export default async function ExpertPage(props: Props) {
+  const params = await props.params;
   const expert = await fetchExpert(params.id);
   return (
     <PageShell>

@@ -1,6 +1,9 @@
 import type { UserRole } from '@asteai/types';
 
 export const LOGIN_PATH = '/auth/login';
+/** Lives here, not in a 'use client' module: Server Components importing a client module's
+ *  constant get a client reference, which stringifies to "[object Object]". */
+export const REGISTER_PATH = '/auth/register';
 
 /**
  * A post-sign-in destination taken from `?next=`: only same-site paths, never the auth pages

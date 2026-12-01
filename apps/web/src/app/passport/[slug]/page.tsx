@@ -29,8 +29,8 @@ async function load(slug: string): Promise<PassportProfile | 'unavailable' | nul
   }
 }
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const p = await load(params.slug);
+export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
+  const p = await load((await params).slug);
   if (!p || p === 'unavailable') return { title: 'Talent Passport | ASTEAI', robots: { index: false } };
   const desc = p.headline || `Verified skills and results for ${p.holderName}.`;
   return {
@@ -42,7 +42,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /** Public, shareable Verified Talent Passport. */
-export default async function PublicPassportPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+export default async function PublicPassportPage(props: { params: Promise<Params>; searchParams: Promise<SearchParams> }) {
+  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const p = await load(params.slug);
   if (!p) notFound();
   if (p === 'unavailable') {

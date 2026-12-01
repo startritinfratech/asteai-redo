@@ -4,7 +4,8 @@
  */
 import Link from 'next/link';
 import { clsx } from 'clsx';
-import { PrimaryCta, REGISTER_PATH } from './AuthAwareActions';
+import { REGISTER_PATH } from '@/lib/routes';
+import { PrimaryCta } from './AuthAwareActions';
 import { VerifyCertificateForm } from './VerifyCertificateForm';
 import { RequirementCta } from '../public-forms/RequirementDialog';
 import styles from './marketing.module.css';
