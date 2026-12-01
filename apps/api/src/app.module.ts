@@ -49,6 +49,8 @@ import { TalentPoolsModule } from './modules/talent-pools/talent-pools.module';
 import { OutreachModule } from './modules/outreach/outreach.module';
 import { ExpertSearchModule } from './modules/expert-search/expert-search.module';
 import { DeliverablesModule } from './modules/deliverables/deliverables.module';
+import { AdminExtrasModule } from './modules/admin-extras/admin-extras.module';
+import { WorklogModule } from './modules/worklog/worklog.module';
 import { GrowthModule } from './modules/growth/growth.module';
 import { HiringModule } from './modules/hiring/hiring.module';
 import { ApplicationInterviewsModule } from './modules/application-interviews/application-interviews.module';
@@ -109,6 +111,8 @@ import { PromotionsModule } from './modules/promotions/promotions.module';
     OutreachModule,
     ExpertSearchModule,
     DeliverablesModule,
+    AdminExtrasModule,
+    WorklogModule,
     GrowthModule,
     HiringModule,
     ApplicationInterviewsModule,

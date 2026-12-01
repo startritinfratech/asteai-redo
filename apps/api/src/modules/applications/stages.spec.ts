@@ -102,7 +102,7 @@ describe('ApplicationsService.advanceStage (PATCH /applications/:id/stage)', () 
 
 describe('ApplicationsService.apply (approval gate)', () => {
   const req = (approval: string, status = 'Open') =>
-    fakeDb([[/SELECT tenant_id, status, approval_status FROM requisitions/, [{ tenant_id: 'T1', status, approval_status: approval }]],
+    fakeDb([[/SELECT tenant_id, status, approval_status, reapply_after_days FROM requisitions/, [{ tenant_id: 'T1', status, approval_status: approval }]],
       [/INSERT INTO applications/, [{ id: 'A-9', stage: 'Applied', history: [], tenant_id: 'T1', candidate_id: 'c1', requisition_id: 'REQ-1', created_at: new Date(), updated_at: new Date() }]]]);
 
   it('only an approved, open requisition takes applications', async () => {
