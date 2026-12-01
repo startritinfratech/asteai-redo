@@ -5,6 +5,7 @@ import {
   VOICE_ACTION_KINDS, type User, type VoiceActionKind, type VoiceCommandResult, type VoiceTargetKind,
 } from '@asteai/types';
 import type { VoiceCommandDto } from './dto/voice-command.dto';
+import { recordLlmUsage } from '../../common/llm-usage';
 
 /** Which target kind each action needs. Actions not listed take no target. */
 const TARGET_KIND_FOR: Partial<Record<VoiceActionKind, VoiceTargetKind>> = {
@@ -96,6 +97,7 @@ export class AssistantService {
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content }],
       });
+      recordLlmUsage('voice_assistant', response);
     } catch (err) {
       if (err instanceof Anthropic.RateLimitError) {
         throw new HttpException('The voice assistant is busy, try again in a moment', 429);

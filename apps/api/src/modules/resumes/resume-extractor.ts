@@ -1,6 +1,7 @@
 import { BadGatewayException, HttpException, Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import type { ResumeDraft } from '@asteai/types';
+import { recordLlmUsage } from '../../common/llm-usage';
 
 export const RESUME_EXTRACTOR = 'RESUME_EXTRACTOR';
 
@@ -121,6 +122,7 @@ export class ClaudeResumeExtractor implements ResumeExtractor {
         system: SYSTEM,
         messages: [{ role: 'user', content }],
       });
+      recordLlmUsage('resume_autofill', response);
     } catch (err) {
       if (err instanceof Anthropic.RateLimitError) throw new HttpException('Autofill is busy, try again in a moment', 429);
       if (err instanceof Anthropic.APIError) {

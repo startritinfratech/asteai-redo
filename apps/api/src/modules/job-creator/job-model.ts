@@ -1,6 +1,7 @@
 import { BadGatewayException, HttpException, Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import type { GenerateInput } from './normalize';
+import { recordLlmUsage } from '../../common/llm-usage';
 
 export const JOB_MODEL = 'JOB_MODEL';
 
@@ -105,6 +106,7 @@ export class ClaudeJobModel implements JobModel {
         system: SYSTEM,
         messages: [{ role: 'user', content }],
       });
+      recordLlmUsage('ai_job_creator', response);
     } catch (err) {
       if (err instanceof Anthropic.RateLimitError) throw new HttpException('The job creator is busy, try again in a moment', 429);
       if (err instanceof Anthropic.APIError) {

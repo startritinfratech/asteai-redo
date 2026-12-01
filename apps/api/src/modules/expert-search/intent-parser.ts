@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import {
   AVAILABILITIES, ENGAGEMENT_MODES, SEARCHABLE_COMPETENCIES, type ExpertSearchIntent, type SearchableCompetency,
 } from '@asteai/types';
+import { recordLlmUsage } from '../../common/llm-usage';
 
 export const INTENT_PARSER = 'EXPERT_INTENT_PARSER';
 
@@ -95,6 +96,7 @@ export class ClaudeIntentParser implements IntentParser {
         system: SYSTEM,
         messages: [{ role: 'user', content }],
       });
+      recordLlmUsage('expert_search', response);
     } catch (err) {
       if (err instanceof Anthropic.RateLimitError) throw new HttpException('Search is busy, try again in a moment', 429);
       if (err instanceof Anthropic.APIError) {

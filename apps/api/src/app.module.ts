@@ -35,6 +35,7 @@ import { PayoutsModule } from './modules/payouts/payouts.module';
 import { DisputesModule } from './modules/disputes/disputes.module';
 import { GigsModule } from './modules/gigs/gigs.module';
 import { SecurityModule } from './common/security/security.module';
+import { LlmUsageModule } from './common/llm-usage';
 import { MarketingModule } from './modules/marketing/marketing.module';
 import { PublicModule } from './modules/public/public.module';
 import { ProductsModule } from './modules/products/products.module';
@@ -48,6 +49,7 @@ import { TalentPoolsModule } from './modules/talent-pools/talent-pools.module';
 import { OutreachModule } from './modules/outreach/outreach.module';
 import { ExpertSearchModule } from './modules/expert-search/expert-search.module';
 import { DeliverablesModule } from './modules/deliverables/deliverables.module';
+import { HiringModule } from './modules/hiring/hiring.module';
 import { ApplicationInterviewsModule } from './modules/application-interviews/application-interviews.module';
 import { ExpertInterviewsModule } from './modules/expert-interviews/expert-interviews.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
@@ -92,6 +94,7 @@ import { PromotionsModule } from './modules/promotions/promotions.module';
     DisputesModule,
     GigsModule,
     SecurityModule,
+    LlmUsageModule,
     MarketingModule,
     PublicModule,
     ProductsModule,
@@ -105,6 +108,7 @@ import { PromotionsModule } from './modules/promotions/promotions.module';
     OutreachModule,
     ExpertSearchModule,
     DeliverablesModule,
+    HiringModule,
     ApplicationInterviewsModule,
     ExpertInterviewsModule,
     PromotionsModule,

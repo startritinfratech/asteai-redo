@@ -252,8 +252,14 @@ CREATE TABLE IF NOT EXISTS hr_screenings (
 CREATE INDEX IF NOT EXISTS idx_hr_screenings_app ON hr_screenings(application_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_hr_screenings_req ON hr_screenings(requisition_id, created_at DESC);
 
--- Knockout rules per requisition: [{questionId, operator: 'equals'|'min'|'max'|'includes', value}].
+-- Knockout rules per requisition: [{question: <index into screening_questions>,
+-- operator: 'equals'|'not_equals'|'min'|'max'|'includes', value}].
 ALTER TABLE requisitions ADD COLUMN IF NOT EXISTS knockout_rules JSONB NOT NULL DEFAULT '[]';
+
+-- The applicant's answers to the requisition's screening questions: [{question, answer}].
+ALTER TABLE applications
+  ADD COLUMN IF NOT EXISTS screening_answers      JSONB NOT NULL DEFAULT '[]',
+  ADD COLUMN IF NOT EXISTS screening_answered_at  TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS social_accounts (
   id                 UUID          PRIMARY KEY DEFAULT uuid_generate_v4(),
