@@ -34,7 +34,7 @@ function LlmUsage() {
         {[1, 7, 30, 90].map((d) => <option key={d} value={d}>Last {d} day{d > 1 ? 's' : ''}</option>)}
       </select>
       {error && <Empty message={error.message} />}
-      <p className={`${styles.small} ${styles.dim}`}>Claude calls made by this API. deeptech_ai's own model use is not counted here.</p>
+      <p className={`${styles.small} ${styles.dim}`}>Claude calls made by this API. deeptech_ai&apos;s own model use is not counted here.</p>
       <Panel>
         <table className={styles.table}>
           <thead><tr><th>Feature</th><th>Model</th><th className={styles.num}>Calls</th><th className={styles.num}>Input</th><th className={styles.num}>Output</th></tr></thead>

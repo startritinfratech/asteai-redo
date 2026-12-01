@@ -85,6 +85,8 @@ export default function AdminPostersPage() {
     <div className={styles.page}>
       <PageHeader eyebrow="Growth & Marketing" title="Welcome Posters" sub="A square welcome image for each approved expert, for social posts." />
       {error && <Empty message={error.message} />}
+      {/* A local blob: URL, which next/image cannot optimise. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       {preview && <Panel><img src={preview} alt="Poster preview" style={{ width: 360, height: 360, borderRadius: 12 }} /></Panel>}
       <div className={styles.list}>
         {data?.map((e) => (

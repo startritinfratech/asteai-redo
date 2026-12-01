@@ -238,8 +238,21 @@ function Composer({ onCreated }: { onCreated: () => void }) {
               </div>
             )
           ) : (
-            <textarea className={styles.textarea} aria-label="Recipients" value={list} onChange={(e) => setList(e.target.value)}
-              placeholder={'One per line:\nPriya Menon <priya@example.com>'} />
+            <>
+              <textarea className={styles.textarea} aria-label="Recipients" value={list} onChange={(e) => setList(e.target.value)}
+                placeholder={'One per line:\nPriya Menon <priya@example.com>'} />
+              {/* deeptech bulk email took a CSV upload: each line needs an email; other columns become the name. */}
+              <label className={styles.muted}>
+                Or load a CSV file:{' '}
+                <input type="file" accept=".csv,text/csv,text/plain" onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file || file.size > 2_000_000) return;
+                  const text = await file.text();
+                  setList((prev) => [prev.trim(), text.trim()].filter(Boolean).join('\n'));
+                  e.target.value = '';
+                }} />
+              </label>
+            </>
           )}
           <span className={styles.muted}>
             {count} recipients{audience === 'list' && parsed.invalid.length ? ` · ${parsed.invalid.length} lines without an email` : ''}
