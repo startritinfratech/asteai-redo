@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
 import type { Catalogue } from '@/lib/interviews';
 import { Button, Empty, Field, PageHeader, Panel, Tag } from '@/components/ui';
+import { RequisitionInterviews } from '@/features/parity/RequisitionInterviews';
 
 export default function InterviewsPage() {
   const { data: catalogue, isLoading, error } = useSWR<Catalogue>('/interviews/catalogue', fetcher);
@@ -21,8 +22,10 @@ export default function InterviewsPage() {
       <PageHeader
         eyebrow="Hire & ATS"
         title="Interviews & Offers"
-        sub="Structured AI interview tracks available on the platform, and a draft offer letter workspace."
+        sub="AI interviews of your applicants with their scores and reports, the interview tracks on the platform, and a draft offer letter workspace."
       />
+
+      <RequisitionInterviews />
 
       <Panel style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>

@@ -16,6 +16,10 @@ const THIRD_PARTY = {
   razorpayCheckout: 'https://checkout.razorpay.com',
   razorpayApi: 'https://api.razorpay.com',
   razorpayLog: 'https://lumberjack.razorpay.com',
+  // PayPal JS SDK (checkout outside India): script, its card/approval frames and API calls.
+  paypal: 'https://www.paypal.com',
+  paypalSandbox: 'https://www.sandbox.paypal.com',
+  paypalObjects: 'https://www.paypalobjects.com',
 };
 
 /** "https://api.x.com/api/v1" → "https://api.x.com"; null for missing or relative values. */
@@ -41,18 +45,23 @@ function wsOriginOf(origin) {
 function buildCsp({ apiUrl, wsUrl, uploadUrl, dev = false } = {}) {
   const api = originOf(apiUrl);
   const ws = originOf(wsUrl) ?? api;
-  const connect = new Set(["'self'", THIRD_PARTY.turnstile, THIRD_PARTY.razorpayApi, THIRD_PARTY.razorpayLog]);
+  const connect = new Set([
+    "'self'", THIRD_PARTY.turnstile, THIRD_PARTY.razorpayApi, THIRD_PARTY.razorpayLog, THIRD_PARTY.paypal, THIRD_PARTY.paypalSandbox,
+  ]);
   for (const o of [api, ws, wsOriginOf(ws), originOf(uploadUrl)]) if (o) connect.add(o);
 
   const directives = {
     'default-src': ["'self'"],
-    'script-src': ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : []), THIRD_PARTY.turnstile, THIRD_PARTY.razorpayCheckout],
+    'script-src': [
+      "'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : []), THIRD_PARTY.turnstile, THIRD_PARTY.razorpayCheckout,
+      THIRD_PARTY.paypal, THIRD_PARTY.paypalSandbox, THIRD_PARTY.paypalObjects,
+    ],
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'blob:', 'https:'],
     'font-src': ["'self'", 'data:'],
     'media-src': ["'self'", 'blob:'],
     'connect-src': [...connect],
-    'frame-src': [THIRD_PARTY.turnstile, THIRD_PARTY.razorpayApi, THIRD_PARTY.razorpayCheckout],
+    'frame-src': [THIRD_PARTY.turnstile, THIRD_PARTY.razorpayApi, THIRD_PARTY.razorpayCheckout, THIRD_PARTY.paypal, THIRD_PARTY.paypalSandbox],
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],

@@ -103,13 +103,15 @@ async function errorFrom(response: Response): Promise<ApiError> {
 export async function apiRequest(path: string, options: RequestOptions = {}, retry = true): Promise<Response> {
   const { body, params, headers: extraHeaders, ...init } = options;
   const headers = new Headers(extraHeaders);
-  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  // FormData (file uploads) goes as multipart; the browser sets the boundary itself.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
 
   const response = await fetch(buildUrl(path, params), {
     ...init,
     headers,
     credentials: 'include',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
   });
 
   if (response.status === 401 && refreshesOn401(path)) {

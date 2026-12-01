@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import type { ApplicationStage, ApplicationSummary } from '@asteai/types';
 import { fetcher } from '@/lib/api';
 import { Empty, Eyebrow, Panel, Tag, type TagColor } from '@/components/ui';
+import { ApplicationActions, MyInterviews } from '@/features/parity/CandidateExtras';
 import styles from './applications.module.css';
 
 const STAGE_COLOR: Record<ApplicationStage, TagColor> = {
@@ -27,6 +28,7 @@ export default function ApplicationsPage() {
     <div className={styles.page}>
       <Eyebrow>Candidate</Eyebrow>
       <h1>My Applications</h1>
+      <MyInterviews />
 
       {isLoading && <Empty message="Loading…" />}
       {error && <Empty message={error.message} />}
@@ -41,6 +43,7 @@ export default function ApplicationsPage() {
                 <div className={styles.meta}>{[app.industry, app.tier].filter(Boolean).join(' · ')}</div>
               </div>
               <div className={styles.right}>
+                <ApplicationActions appId={app.id} stage={app.stage} />
                 {!app.resultId && app.stage !== 'Rejected' && (
                   <Link className={styles.action} href={`/platform/assess?req=${encodeURIComponent(app.requisitionId)}`}>
                     Take assessment

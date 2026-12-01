@@ -40,6 +40,8 @@ test('the third parties the app loads are allowed exactly where needed', () => {
   assert.ok(directive(csp, 'frame-src').includes('https://challenges.cloudflare.com'));
   assert.ok(directive(csp, 'script-src').includes('https://checkout.razorpay.com'));
   assert.ok(directive(csp, 'frame-src').includes('https://api.razorpay.com'));
+  assert.ok(directive(csp, 'script-src').includes('https://www.paypal.com'));
+  assert.ok(directive(csp, 'frame-src').includes('https://www.paypal.com'));
   assert.ok(directive(csp, 'media-src').includes('blob:'));
 });
 

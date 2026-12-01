@@ -7,6 +7,7 @@ import { useAuthStore } from '@/store/auth';
 import { api, errorMessage, fetcher } from '@/lib/api';
 import { fetchAllRequisitions } from '@/lib/requisitions';
 import { Empty, Field, PageHeader, Panel, Tag } from '@/components/ui';
+import { EmployerAppActions, ExportCandidatesButton } from '@/features/parity/EmployerExtras';
 
 
 export default function PipelinePage() {
@@ -44,6 +45,8 @@ export default function PipelinePage() {
         sub="Track candidate applications across recruitment stages, review psychometric fit, and advance applicants through your hiring funnel."
         actions={
           reqs && reqs.length > 0 ? (
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <ExportCandidatesButton reqId={activeReqId} />
             <select
               aria-label="Requisition"
               value={activeReqId}
@@ -56,6 +59,7 @@ export default function PipelinePage() {
                 </option>
               ))}
             </select>
+            </div>
           ) : undefined
         }
       />
@@ -102,6 +106,7 @@ export default function PipelinePage() {
                 </select>
               </Field>
             </div>
+            <EmployerAppActions appId={app.id} stage={app.stage} onChange={() => void mutate()} />
           </Panel>
         ))}
       </div>
