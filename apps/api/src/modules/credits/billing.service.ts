@@ -10,6 +10,7 @@ import { verifyCheckoutSignature, verifyWebhookSignature } from '../payments/sig
 import {
   MAX_PACK_DISCOUNT, type CreditPack, type SubscriptionCheckout, type TopupCheckout, type TopupVerifyResult,
 } from './credits.contracts';
+import { PromotionsService } from '../promotions/promotions.service';
 import { CreditsService } from './credits.service';
 import { BILLING_CONFIG, BILLING_PROVIDER, type BillingConfig, type BillingProvider } from './razorpay-billing';
 
@@ -19,12 +20,12 @@ export type WebhookOutcome = 'processed' | 'duplicate' | 'ignored' | 'refused';
 const SUBSCRIPTION_TOTAL_COUNT = 120;
 
 interface RazorpayEntity<T> { entity?: T }
-interface PaymentEntity { id?: string; order_id?: string; amount?: number; status?: string }
+interface PaymentEntity { id?: string; order_id?: string; amount?: number; status?: string; notes?: Record<string, unknown> | unknown[] }
 interface SubscriptionEntity { id?: string; plan_id?: string; status?: string; current_end?: number | null }
 interface WebhookBody {
   event?: string;
   payload?: {
-    order?: RazorpayEntity<{ id?: string; amount_paid?: number }>;
+    order?: RazorpayEntity<{ id?: string; amount_paid?: number; notes?: Record<string, unknown> | unknown[] }>;
     payment?: RazorpayEntity<PaymentEntity>;
     subscription?: RazorpayEntity<SubscriptionEntity>;
   };
@@ -39,15 +40,26 @@ const ENDED = new Set(['halted', 'cancelled', 'completed']);
  * Every credit is idempotent (pending → completed flip, or a unique payment reference),
  * so retries and the callback/webhook race are harmless.
  */
+/**
+ * Another module's one-off Razorpay order (e.g. a certificate), settled by this webhook.
+ * Must be idempotent: the browser callback and the webhook both call it.
+ */
+export type PaidOrderHandler = (order: { orderId: string; paymentId: string; paidMinor: number }) =>
+  Promise<'processed' | 'duplicate' | 'ignored' | 'refused'>;
+
+export interface OneOffOrder { orderId: string; keyId: string; amountMinor: number; currency: 'INR' }
+
 @Injectable()
 export class BillingService {
   private readonly logger = new Logger(BillingService.name);
+  private readonly orderHandlers = new Map<string, PaidOrderHandler>();
 
   constructor(
     @Inject(DB_POOL) private readonly db: Pool,
     private readonly credits: CreditsService,
     @Inject(BILLING_CONFIG) private readonly config: BillingConfig,
     @Optional() @Inject(BILLING_PROVIDER) private readonly provider: BillingProvider | null,
+    @Optional() private readonly promotions?: PromotionsService,
   ) {}
 
   private ready(): { provider: BillingProvider; keyId: string } {
@@ -77,20 +89,99 @@ export class BillingService {
     });
   }
 
+  // ── One-off orders for other modules ────────────────────────────────────────
+
+  /** Orders whose notes.purpose is `purpose` are settled by `handler` from the webhook. */
+  registerOrderHandler(purpose: string, handler: PaidOrderHandler) {
+    this.orderHandlers.set(purpose, handler);
+  }
+
+  get configured(): boolean {
+    return Boolean(this.provider && this.config.keyId && this.config.keySecret);
+  }
+
+  /** A Razorpay order (INR) tagged with `purpose`; the caller records it before checkout. */
+  async createOneOffOrder(purpose: string, amountMinor: number, notes: Record<string, string>): Promise<OneOffOrder> {
+    const { provider, keyId } = this.ready();
+    const order = await this.call(() => provider.createOrder({
+      amountMinor,
+      receipt: `${purpose.slice(0, 6)}_${randomUUID().replace(/-/g, '').slice(0, 30)}`,
+      notes: { ...notes, purpose },
+    }));
+    return { orderId: order.id, keyId, amountMinor, currency: 'INR' };
+  }
+
+  /** Checks a Checkout callback's signature (the order then has to be settled by its owner). */
+  assertCheckoutSignature(orderId: string, paymentId: string, signature: string): void {
+    if (!this.config.keySecret) throw new ServiceUnavailableException('Payments are not configured');
+    if (!verifyCheckoutSignature(orderId, paymentId, signature, this.config.keySecret)) {
+      throw new BadRequestException('Invalid payment signature');
+    }
+  }
+
   // ── Top-ups ─────────────────────────────────────────────────────────────────
 
-  async createTopup(userId: string, packId: string): Promise<TopupCheckout> {
+  async createTopup(userId: string, packId: string, couponCode?: string): Promise<TopupCheckout> {
     const { provider, keyId } = this.ready();
     const pack = (await this.listPacks()).find((p) => p.id === packId);
     if (!pack) throw new NotFoundException('Unknown credit pack');
 
+    const { priceMinor, applied } = await this.packPrice(userId, pack.priceMinor, couponCode);
     const order = await this.call(() => provider.createOrder({
-      amountMinor: pack.priceMinor,
+      amountMinor: priceMinor,
       receipt: `cr_${randomUUID().replace(/-/g, '').slice(0, 30)}`,
       notes: { purpose: 'credit_topup', user_id: userId, pack_id: pack.id, credits: String(pack.credits) },
     }));
-    await this.credits.createPendingTopup(userId, order.id, pack.credits, { packId: pack.id, priceMinor: pack.priceMinor });
-    return { orderId: order.id, keyId, amountMinor: pack.priceMinor, currency: 'INR', credits: pack.credits };
+    await this.credits.createPendingTopup(userId, order.id, pack.credits, {
+      packId: pack.id, priceMinor, listPriceMinor: pack.priceMinor, ...applied,
+    });
+    return {
+      orderId: order.id, keyId, amountMinor: priceMinor, currency: 'INR', credits: pack.credits,
+      listAmountMinor: pack.priceMinor, ...applied,
+    };
+  }
+
+  /** A pack's price after the better of the buyer's coupon and their best offer (never both). */
+  async packPrice(userId: string, listMinor: number, couponCode?: string) {
+    let priceMinor = listMinor;
+    let applied: { couponCode: string | null; offerId: string | null; discountMinor: number } = {
+      couponCode: null, offerId: null, discountMinor: 0,
+    };
+    if (!this.promotions) return { priceMinor, applied };
+    const coupon = couponCode?.trim()
+      ? await this.promotions.quoteCoupon(couponCode, 'credit_pack', userId, listMinor)
+      : null;
+    const offer = await this.promotions.bestPackOffer(userId, listMinor);
+    if (coupon && coupon.discountMinor >= (offer?.discountMinor ?? 0)) {
+      priceMinor = coupon.finalMinor;
+      applied = { couponCode: coupon.code, offerId: null, discountMinor: coupon.discountMinor };
+    } else if (offer && offer.discountMinor > 0) {
+      priceMinor = offer.finalMinor;
+      applied = { couponCode: null, offerId: offer.offer.id, discountMinor: offer.discountMinor };
+    }
+    return { priceMinor, applied };
+  }
+
+  /** After a top-up is credited: the coupon or campaign offer it used is spent. */
+  async recordPromotionUse(orderId: string) {
+    if (!this.promotions) return;
+    const { rows } = await this.db.query<{ user_id: string; metadata: Record<string, unknown> }>(
+      `SELECT user_id, metadata FROM credit_transactions WHERE type = 'topup' AND reference = $1`, [orderId],
+    );
+    const row = rows[0];
+    if (!row) return;
+    const m = row.metadata ?? {};
+    try {
+      if (typeof m.couponCode === 'string' && m.couponCode) {
+        await this.promotions.recordRedemption(this.db, m.couponCode, row.user_id, 'credit_pack', orderId, Number(m.discountMinor) || 0);
+      }
+      if (typeof m.offerId === 'string' && m.offerId) {
+        await this.promotions.markOfferUsed(this.db, row.user_id, { id: m.offerId, kind: 'campaign' }, orderId);
+      }
+    } catch (err) {
+      // The credits are in; a bookkeeping failure must not undo that.
+      this.logger.error(`Could not record the promotion used by top-up ${orderId}: ${err instanceof Error ? err.message : err}`);
+    }
   }
 
   /** Browser fast path after Checkout succeeds. */
@@ -100,6 +191,7 @@ export class BillingService {
       throw new BadRequestException('Invalid payment signature');
     }
     const outcome = await this.credits.completeTopup(orderId, paymentId, { userId });
+    if (outcome === 'credited') await this.recordPromotionUse(orderId);
     if (outcome === 'unknown') throw new NotFoundException('Unknown order');
     // 'duplicate': the webhook got there first, so the credits are already in.
     const status = outcome === 'amount_mismatch' ? 'amount_mismatch' : 'credited';
@@ -169,7 +261,11 @@ export class BillingService {
         const orderId = body.payload?.order?.entity?.id ?? payment?.order_id;
         if (!orderId || !payment?.id) return 'ignored';
         const paid = Number(body.payload?.order?.entity?.amount_paid ?? payment.amount);
+        const purpose = notePurpose(body.payload?.order?.entity?.notes) ?? notePurpose(payment.notes);
+        const handler = purpose ? this.orderHandlers.get(purpose) : undefined;
+        if (handler) return handler({ orderId, paymentId: payment.id, paidMinor: paid });
         const r = await this.credits.completeTopup(orderId, payment.id, { paidMinor: paid });
+        if (r === 'credited') await this.recordPromotionUse(orderId);
         if (r === 'amount_mismatch') this.logger.error(`Top-up order ${orderId} paid ${paid}, which is not its price`);
         return r === 'credited' ? 'processed' : r === 'duplicate' ? 'duplicate' : r === 'unknown' ? 'ignored' : 'refused';
       }
@@ -234,4 +330,10 @@ export class BillingService {
       throw err;
     }
   }
+}
+
+/** Razorpay sends notes as an object, or as [] when there are none. */
+function notePurpose(notes: Record<string, unknown> | unknown[] | undefined): string | undefined {
+  if (!notes || Array.isArray(notes)) return undefined;
+  return typeof notes.purpose === 'string' ? notes.purpose : undefined;
 }

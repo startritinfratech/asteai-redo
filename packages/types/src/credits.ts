@@ -55,6 +55,11 @@ export interface TopupCheckout {
   amountMinor: number;
   currency: 'INR';
   credits: number;
+  /** The pack price before a coupon or offer, and what came off it. */
+  listAmountMinor?: number;
+  discountMinor?: number;
+  couponCode?: string | null;
+  offerId?: string | null;
 }
 
 /** Everything Razorpay Checkout needs to open for a subscription. */

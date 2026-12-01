@@ -275,7 +275,7 @@ export class CreditsService {
   }
 
   /** A top-up order waiting for payment: a `pending` lot with no spendable credits yet. */
-  async createPendingTopup(userId: string, orderId: string, credits: number, meta: { packId: string; priceMinor: number }) {
+  async createPendingTopup(userId: string, orderId: string, credits: number, meta: { packId: string; priceMinor: number } & Record<string, unknown>) {
     await this.db.query(
       `INSERT INTO credit_transactions (user_id, type, amount, remaining_amount, status, reference, metadata)
        VALUES ($1, 'topup', $2, 0, 'pending', $3, $4::jsonb)`,

@@ -236,7 +236,9 @@ export function InterviewRoom({ interviewId, connection, refreshConnection, onFi
       const res = await fetch(connection.faceCheckUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenRef.current}` },
-        body: JSON.stringify({ image, mock_interview_id: interviewId }),
+        // Each deeptech_ai agent keys its face metrics differently (mock: mock_interview_id,
+        // expert: session_id, enterprise: session_id or interview_id).
+        body: JSON.stringify({ image, mock_interview_id: interviewId, session_id: interviewId, interview_id: interviewId }),
       });
       if (!res.ok) return;
       const d = await res.json();
@@ -341,7 +343,8 @@ export function InterviewRoom({ interviewId, connection, refreshConnection, onFi
         }
         return;
       }
-      if (msg.type === 'assistant' && msg.text) {
+      // The expert agent sends its lines as bare {text}; the others as {type:'assistant', text}.
+      if ((msg.type === 'assistant' || msg.type === undefined) && msg.text) {
         setLines((prev) => [...prev, String(msg.text)]);
         return;
       }
@@ -370,6 +373,8 @@ export function InterviewRoom({ interviewId, connection, refreshConnection, onFi
       if (finishedRef.current) return;
       if (event.code === 4001) { setPhase('error'); setNotice('The interview session was refused. Please start again.'); return; }
       if (event.code === 4029) { setPhase('error'); setNotice('This interview is already open in another tab.'); return; }
+      if (event.code === 4403 || event.code === 4404) { setPhase('error'); setNotice('This interview is not available to you.'); return; }
+      if (event.code === 4409) { setPhase('error'); setNotice('This interview has already been taken.'); return; }
       setPhase((p) => (p === 'wrapping' || p === 'completed' ? p : 'error'));
     };
   }, [cleanup, connection, faceCheck, finish, handleFrame, onClipStart, openAnswerWindow, play, refreshConnection, startVAD, stopRecording, stopVAD]);

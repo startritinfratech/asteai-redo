@@ -51,7 +51,7 @@ export class CreditsController {
   @Throttle({ short: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Create a Razorpay order for a credit pack' })
   createTopup(@CurrentUser() user: User, @Body() dto: CreateTopupDto) {
-    return this.billing.createTopup(user.id, dto.packId);
+    return this.billing.createTopup(user.id, dto.packId, dto.couponCode);
   }
 
   @Post('topups/verify')

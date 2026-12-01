@@ -1,5 +1,6 @@
 import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PromotionsModule } from '../promotions/promotions.module';
 import { BillingService } from './billing.service';
 import { CreditChargeInterceptor } from './charge-credits';
 import { CreditsController } from './credits.controller';
@@ -15,6 +16,7 @@ import { BILLING_CONFIG, BILLING_PROVIDER, RazorpayBillingProvider, type Billing
  * /api/v1/credits/razorpay/webhook), falling back to RAZORPAY_WEBHOOK_SECRET.
  */
 @Module({
+  imports: [PromotionsModule],
   controllers: [CreditsController],
   providers: [
     CreditsService,
@@ -42,6 +44,6 @@ import { BILLING_CONFIG, BILLING_PROVIDER, RazorpayBillingProvider, type Billing
       },
     },
   ],
-  exports: [CreditsService, CreditChargeInterceptor],
+  exports: [CreditsService, BillingService, CreditChargeInterceptor],
 })
 export class CreditsModule {}

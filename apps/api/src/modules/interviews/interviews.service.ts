@@ -20,6 +20,24 @@ export type AiResultPayload = Record<string, any>;
 export const EVENT_MOCK_INTERVIEW_COMPLETED = 'mock_interview.completed';
 export const EVENT_ASSESSMENT_SCORED = 'candidate_assessment.scored';
 
+/**
+ * A module that owns another kind of AI interview (expert vetting, applicant interviews)
+ * handles its own completion event: it returns null when applied, or why it was not.
+ */
+export type AiResultHandler = (data: AiResultPayload) => Promise<string | null>;
+
+/**
+ * deeptech_ai reads an interview's context (whose it is, what to ask about) from
+ * GET /internal/ai-context/<kind>/<id>. A provider returns null for an unknown id.
+ */
+export type AiContextProvider = (refId: string) => Promise<Record<string, unknown> | null>;
+
+/**
+ * Part 1 (EQ / Resilience / Grit) of other interview kinds: deeptech_ai's interview_type
+ * and how to find the record's owner on this platform from its ref id.
+ */
+export type AssessmentOwnerResolver = (refId: string) => Promise<string | null>;
+
 /** An interview still "in progress" this long after it started never finished. */
 const ABANDON_AFTER = '2 hours';
 
@@ -36,11 +54,36 @@ const LIST_COLUMNS = `id, category, skill, domain, language, frontline_role_id, 
 @Injectable()
 export class InterviewsService {
   private readonly logger = new Logger(InterviewsService.name);
+  private readonly resultHandlers = new Map<string, AiResultHandler>();
+  private readonly contextProviders = new Map<string, AiContextProvider>();
+  private readonly assessmentOwners = new Map<string, AssessmentOwnerResolver>();
 
   constructor(
     @Inject(DB_POOL) private readonly db: Pool,
     private readonly ai: AiService,
   ) {}
+
+  // ── Other interview kinds plug in here (on module init) ────────────────────
+
+  registerResultHandler(event: string, handler: AiResultHandler) {
+    this.resultHandlers.set(event, handler);
+  }
+
+  registerContextProvider(kind: string, provider: AiContextProvider) {
+    this.contextProviders.set(kind, provider);
+  }
+
+  registerAssessmentOwner(interviewType: string, resolver: AssessmentOwnerResolver) {
+    this.assessmentOwners.set(interviewType, resolver);
+  }
+
+  /** GET /internal/ai-context/:kind/:id for deeptech_ai; 404 when unknown. */
+  async aiContext(kind: string, refId: string) {
+    const provider = this.contextProviders.get(kind);
+    const ctx = provider ? await provider(refId) : null;
+    if (!ctx) throw new NotFoundException('No such interview');
+    return ctx;
+  }
 
   // ── Starting ──────────────────────────────────────────────────────────────
 
@@ -195,7 +238,9 @@ export class InterviewsService {
    * something deeptech_ai can fix by retrying.
    */
   async applyResult(event: string, data: AiResultPayload) {
-    const refId = String(data?.mock_interview_id ?? data?.interview_ref_id ?? '') || null;
+    const refId = String(
+      data?.mock_interview_id ?? data?.interview_ref_id ?? data?.session_id ?? data?.interview_id ?? '',
+    ) || null;
     const { rows } = await this.db.query(
       `INSERT INTO ai_result_events (event, ref_id, payload) VALUES ($1, $2, $3::jsonb) RETURNING id`,
       [event, refId, JSON.stringify({ event, data })],
@@ -206,6 +251,7 @@ export class InterviewsService {
     try {
       if (event === EVENT_MOCK_INTERVIEW_COMPLETED) error = await this.applyMockCompleted(data);
       else if (event === EVENT_ASSESSMENT_SCORED) error = await this.applyAssessmentScored(data);
+      else if (this.resultHandlers.has(event)) error = await this.resultHandlers.get(event)!(data);
       else error = `unknown event ${event}`;
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
@@ -260,6 +306,9 @@ export class InterviewsService {
       const { rows } = await this.db.query(`SELECT user_id FROM mock_interviews WHERE id = $1`, [ref]);
       if (!rows.length) return 'no mock interview with this id';
       userId = rows[0].user_id;
+    } else if (this.assessmentOwners.has(type)) {
+      userId = await this.assessmentOwners.get(type)!(ref);
+      if (!userId) return `no ${type} interview with this id`;
     }
 
     const score = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));

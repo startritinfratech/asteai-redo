@@ -29,9 +29,17 @@ interface MockInterviewRow {
   candidate_name: string | null;
 }
 
+/** Another certificate kind (e.g. expert interviews): its verify result, or null if not its id. */
+export type CertificateVerifier = (id: string) => Promise<Record<string, unknown> | null>;
+
 @Injectable()
 export class CertificatesService {
   private readonly logger = new Logger(CertificatesService.name);
+  private readonly verifiers: CertificateVerifier[] = [];
+
+  registerVerifier(verifier: CertificateVerifier) {
+    this.verifiers.push(verifier);
+  }
 
   constructor(
     @Inject(DB_POOL) private readonly db: Pool,
@@ -132,6 +140,10 @@ export class CertificatesService {
   async verify(id: string) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (!uuid.test(id)) return { valid: false, message: 'Certificate not found' };
+    for (const verifier of this.verifiers) {
+      const found = await verifier(id);
+      if (found) return found;
+    }
     const row = await this.load(id);
     if (!row || row.status !== 'completed') return { valid: false, message: 'Certificate not found' };
     if (!row.certificate_content) {

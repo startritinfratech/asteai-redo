@@ -115,4 +115,10 @@ export class InternalResultsController {
   receive(@Body() body: { event?: unknown; data?: AiResultPayload }) {
     return this.svc.applyResult(String(body?.event ?? ''), body?.data ?? {});
   }
+
+  /** deeptech_ai reads an interview's context here (results_sink.fetch_context). */
+  @Get('ai-context/:kind/:id')
+  context(@Param('kind') kind: string, @Param('id') id: string) {
+    return this.svc.aiContext(kind, id);
+  }
 }

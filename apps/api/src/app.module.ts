@@ -48,6 +48,8 @@ import { TalentPoolsModule } from './modules/talent-pools/talent-pools.module';
 import { OutreachModule } from './modules/outreach/outreach.module';
 import { ExpertSearchModule } from './modules/expert-search/expert-search.module';
 import { DeliverablesModule } from './modules/deliverables/deliverables.module';
+import { ExpertInterviewsModule } from './modules/expert-interviews/expert-interviews.module';
+import { PromotionsModule } from './modules/promotions/promotions.module';
 
 @Module({
   imports: [
@@ -102,6 +104,8 @@ import { DeliverablesModule } from './modules/deliverables/deliverables.module';
     OutreachModule,
     ExpertSearchModule,
     DeliverablesModule,
+    ExpertInterviewsModule,
+    PromotionsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

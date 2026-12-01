@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 /**
  * JSON contracts of the credits API. Requests are validated DTOs (the global
@@ -19,6 +19,8 @@ export type {
 
 export class CreateTopupDto {
   @ApiProperty({ example: 'standard' }) @IsString() @Matches(/^[a-z0-9_-]{1,40}$/) packId: string;
+  /** A coupon for credit packs; the better of it and any offer the buyer has is applied. */
+  @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(40) couponCode?: string;
 }
 
 export class VerifyTopupDto {
