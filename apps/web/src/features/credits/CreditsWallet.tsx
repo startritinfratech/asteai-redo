@@ -15,6 +15,7 @@ import {
   planSummary, signedAmount, txStatus, txTitle,
 } from './format';
 import { buyCreditPack, PURCHASE_MESSAGES, subscribeToPro } from './purchase';
+import { PackPromotions } from '@/features/parity/PackPromotions';
 import styles from './Credits.module.css';
 
 const PRO_PRICE_MINOR = 49900;
@@ -66,13 +67,17 @@ export function CreditsWallet({ focusUpgrade = false }: { focusUpgrade?: boolean
     timers.current.push(setTimeout(refresh, 4_000), setTimeout(refresh, 12_000));
   };
 
+  /** A coupon checked in the buy dialog; the API applies it (or a better offer) again at checkout. */
+  const [coupon, setCoupon] = useState<{ code: string | null; finalMinor: number | null }>({ code: null, finalMinor: null });
+  useEffect(() => { setCoupon({ code: null, finalMinor: null }); }, [chosen]);
+
   async function buy(pack: CreditPack) {
     // Close our dialog first: a modal <dialog> sits in the top layer, above Razorpay's iframe.
     setChosen(null);
     setBusy(pack.id);
     setBanner(null);
     try {
-      const out = await buyCreditPack(pack.id, prefill);
+      const out = await buyCreditPack(pack.id, prefill, coupon.code ?? undefined);
       if (out.kind === 'credited') setBanner({ tone: 'ok', text: PURCHASE_MESSAGES.credited(out.credits) });
       else if (out.kind === 'pending') setBanner({ tone: 'info', text: PURCHASE_MESSAGES.pending });
       else if (out.kind === 'failed') setBanner({ tone: 'error', text: PURCHASE_MESSAGES.failed(out.message) });
@@ -249,7 +254,7 @@ export function CreditsWallet({ focusUpgrade = false }: { focusUpgrade?: boolean
         footer={chosen && (
           <>
             <Button onClick={() => setChosen(null)}>Cancel</Button>
-            <Button variant="primary" onClick={() => { void buy(chosen); }}>Pay {formatPaise(chosen.priceMinor)}</Button>
+            <Button variant="primary" onClick={() => { void buy(chosen); }}>Pay {formatPaise(coupon.finalMinor ?? chosen.priceMinor)}</Button>
           </>
         )}
       >
@@ -263,6 +268,14 @@ export function CreditsWallet({ focusUpgrade = false }: { focusUpgrade?: boolean
             <li><span>Validity</span><span>No expiry</span></li>
             <li className={styles.muted}>Payment opens in Razorpay’s secure checkout (cards, UPI, netbanking).</li>
           </ul>
+        )}
+        {chosen && (
+          <PackPromotions
+            pack={chosen}
+            onCoupon={setCoupon}
+            onPaypalPaid={() => { setChosen(null); setBanner({ tone: 'ok', text: 'Paid with PayPal. Your credits are in.' }); refreshSoon(); }}
+            onPaypalError={(text) => setBanner({ tone: 'error', text })}
+          />
         )}
       </Dialog>
     </section>

@@ -82,6 +82,8 @@ const PUBLIC_AUTH_PATHS = new Set([
   '/auth/verify-email',
   '/auth/email/send-otp',
   '/auth/email/verify-otp',
+  '/auth/magic-link',
+  '/auth/magic-link/verify',
 ]);
 
 /** Whether a 401 from `path` may be retried after refreshing the tokens (exact match, query ignored). */

@@ -41,6 +41,8 @@ export const NAV: Record<UserRole, NavSection[]> = {
       item('interviews', 'Interviews & Offers'),
       item('pools', 'Talent CRM'),
       item('outreach', 'Bulk Outreach'),
+      item('hire/screening', 'AI Screening'),
+      item('hire/social', 'Social Job Posting'),
     ]],
     ['Intelligence', [
       item('analytics', 'Analytics & Fairness'),
@@ -49,6 +51,7 @@ export const NAV: Record<UserRole, NavSection[]> = {
     ['Account', [
       item('messages', 'Messages'),
       item('billing', 'Billing & Credits'),
+      item('rewards', 'Rewards'),
       item('team', 'Team & Roles'),
       item('verify', 'Verify a Passport'),
       item('support', 'Help & Support'),
@@ -63,9 +66,11 @@ export const NAV: Record<UserRole, NavSection[]> = {
       item('passport', 'Talent Passport'),
       item('certificates', 'Certificates'),
       item('studio', 'AI Interview Studio'),
+      item('education', 'Education'),
     ]],
     ['Account', [
       item('messages', 'Messages'),
+      item('rewards', 'Rewards'),
       item('privacy', 'Privacy & Consent'),
       item('verify', 'Verify a Passport'),
       item('support', 'Help & Support'),
@@ -75,7 +80,9 @@ export const NAV: Record<UserRole, NavSection[]> = {
   Freelancer: [
     ['Marketplace', [
       item('sourcing/orders', 'Orders & Escrow'),
+      item('vetting', 'Vetting Interview'),
       item('market', 'Find Projects'),
+      item('matches', 'Suggested Opportunities'),
       item('proposals', 'My Proposals'),
       item('my-services', 'My Services'),
       item('products', 'My Products'),
@@ -85,9 +92,11 @@ export const NAV: Record<UserRole, NavSection[]> = {
       item('invoices', 'Invoices'),
       item('passport', 'Talent Passport'),
       item('career', 'Career Studio'),
+      item('education', 'Education'),
     ]],
     ['Account', [
       item('messages', 'Messages'),
+      item('rewards', 'Rewards'),
       item('profile', 'My Profile'),
       item('privacy', 'Privacy & Consent'),
       item('support', 'Help & Support'),
@@ -98,6 +107,7 @@ export const NAV: Record<UserRole, NavSection[]> = {
     ['Talent Sourcing', [
       item('sourcing', 'Sourcing Workspace'),
       item('experts', 'Find Experts'),
+      item('matches', 'Suggested Experts'),
       item('projects', 'My Projects'),
       item('services', 'Pre-Packaged Services'),
       item('orders', 'Orders'),
@@ -119,6 +129,11 @@ export const NAV: Record<UserRole, NavSection[]> = {
       item('admin', 'Master Control'),
       item('hire/approvals', 'Job Approvals'),
       item('ai-interviews', 'AI Interviews'),
+      item('admin/expert-interviews', 'Expert Vetting'),
+      item('admin/users', 'Users'),
+      item('admin/education', 'Education Checks'),
+      item('admin/coupons', 'Coupons'),
+      item('admin/insights', 'LLM, Leaderboards & Enterprise'),
       item('assessment-sessions', 'Assessment Sessions'),
       item('expert-approvals', 'Expert Approvals'),
       item('service-approvals', 'Service Approvals'),
@@ -136,6 +151,7 @@ export const NAV: Record<UserRole, NavSection[]> = {
     ]],
     ['Growth & Marketing', [
       item('leads', 'Website Leads'),
+      item('admin/posters', 'Welcome Posters'),
       item('mkt/studio', 'Ad Studio'),
       item('mkt/campaigns', 'Campaigns'),
       item('mkt/audiences', 'Audiences'),

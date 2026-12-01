@@ -243,6 +243,9 @@ export function LoginForm() {
       </form>
 
       <p className={styles.switch}>
+        <Link href="/auth/magic-link">Email me a sign-in link instead</Link>
+      </p>
+      <p className={styles.switch}>
         New to AsteAI? <Link href="/auth/register">Create an account</Link>
       </p>
     </div>

@@ -18,7 +18,7 @@ export const creditsApi = {
   packs: () => api.get<CreditPack[]>(CREDIT_PACKS_KEY),
   transactions: (page: number) => api.get<CreditTransactionView[]>(creditTransactionsKey(page)),
   settings: () => api.get<PublicCreditSettings>(CREDIT_SETTINGS_KEY),
-  createTopup: (packId: string) => api.post<TopupCheckout>('/credits/topups', { packId }),
+  createTopup: (packId: string, couponCode?: string) => api.post<TopupCheckout>('/credits/topups', { packId, couponCode }),
   verifyTopup: (input: { orderId: string; paymentId: string; signature: string }) =>
     api.post<TopupVerifyResult>('/credits/topups/verify', input),
   subscribePro: () => api.post<SubscriptionCheckout>('/credits/subscriptions', { tier: 'pro' }),

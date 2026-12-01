@@ -17,8 +17,8 @@ export type PurchaseOutcome =
   | { kind: 'dismissed' }
   | { kind: 'failed'; message: string };
 
-export async function buyCreditPack(packId: string, prefill?: Prefill): Promise<PurchaseOutcome> {
-  const order = await creditsApi.createTopup(packId);
+export async function buyCreditPack(packId: string, prefill?: Prefill, couponCode?: string): Promise<PurchaseOutcome> {
+  const order = await creditsApi.createTopup(packId, couponCode);
   const result = await openCheckout({
     orderId: order.orderId,
     amount: order.amountMinor,
