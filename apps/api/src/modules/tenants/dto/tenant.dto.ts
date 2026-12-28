@@ -2,6 +2,9 @@ import {
   ArrayMaxSize, IsArray, IsEmail, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /** Roles a tenant may invite. Admins are never created through the tenant team endpoint. */
 export const TEAM_ROLES = ['Employer'] as const;
@@ -12,6 +15,12 @@ export class AddTeamMemberDto {
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(100) lastName: string;
   @ApiProperty({ enum: TEAM_ROLES }) @IsIn(TEAM_ROLES as readonly string[]) role: (typeof TEAM_ROLES)[number];
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(200) title?: string;
+}
+
+/** POST /tenants: an employer without a company sets one up. */
+export class CreateTenantDto {
+  @ApiProperty() @Transform(trim) @IsString() @MinLength(2) @MaxLength(120) name: string;
+  @ApiProperty() @Transform(trim) @IsString() @MinLength(2) @MaxLength(80) industry: string;
 }
 
 export class CreatePoolDto {

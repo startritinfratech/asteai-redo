@@ -147,7 +147,11 @@ export class PaypalService {
     const order = rows[0];
     if (!order) throw new NotFoundException('Unknown order');
     if (order.user_id !== user.id) throw new ForbiddenException();
-    if (order.status === 'captured') return { status: 'captured', purpose: order.purpose, alreadyCaptured: true };
+    if (order.status === 'captured') {
+      // Settling is idempotent. Doing it again finishes a payment whose first request stopped
+      // between taking the money and adding the credits or certificate.
+      return { ...(await this.settle(user, order, paypalOrderId, order.capture_id)), alreadyCaptured: true };
+    }
 
     const { base } = this.creds();
     const res = await this.call(`${base}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`, {
@@ -165,12 +169,17 @@ export class PaypalService {
     await this.db.query(
       `UPDATE paypal_orders SET status = 'captured', capture_id = $2, captured_at = NOW() WHERE id = $1`, [order.id, capture.id],
     );
+    return this.settle(user, order, paypalOrderId, capture.id);
+  }
+
+  /** Delivers what a captured order paid for. Safe to repeat. */
+  private async settle(user: Actor, order: { purpose: string; ref_id: string }, paypalOrderId: string, captureId: string) {
     if (order.purpose === 'credit_topup') {
-      const outcome = await this.credits.completeTopup(paypalOrderId, capture.id, { userId: user.id });
+      const outcome = await this.credits.completeTopup(paypalOrderId, captureId, { userId: user.id });
       if (outcome === 'credited') await this.billing.recordPromotionUse(paypalOrderId);
       return { status: 'captured', purpose: order.purpose, wallet: await this.credits.getWallet(user.id) };
     }
-    await this.experts.settleOrder(paypalOrderId, capture.id);
+    await this.experts.settleOrder(paypalOrderId, captureId);
     return { status: 'captured', purpose: order.purpose, certificate: await this.experts.certificateStatus(user, order.ref_id) };
   }
 }

@@ -25,7 +25,7 @@ import { KNOCKOUT_OPERATORS, type KnockoutOperator } from './knockout';
 import { ClaudeScreeningModel, SCREENING_MODEL } from './screening-model';
 import { SOCIAL_PLATFORMS, type SocialPlatform } from './social-providers';
 
-class AddReviewerDto { @IsUUID() userId!: string }
+class AddReviewerDto { @IsUUID('loose') userId!: string }
 
 class ReviewDto {
   @IsInt() @Min(1) @Max(5) rating!: number;
@@ -65,7 +65,7 @@ class DecisionDto {
 }
 
 class ShareJobDto {
-  @IsArray() @ArrayMaxSize(10) @IsUUID('4', { each: true }) accountIds!: string[];
+  @IsArray() @ArrayMaxSize(10) @IsUUID('loose', { each: true }) accountIds!: string[];
   @IsOptional() @IsString() @MaxLength(1200) message?: string;
 }
 

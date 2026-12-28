@@ -22,7 +22,8 @@ export interface InterviewReport {
 
 const text = (v: unknown) => (typeof v === 'string' ? v : v === null || v === undefined ? '' : String(v));
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(text).filter(Boolean) : []);
-const score = (v: number | null, max = 10) => (v === null ? '—' : `${Math.round(v * 10) / 10} / ${max}`);
+/** Interview scores are stored on 0-100; older results used 0-10, which never exceed 10. */
+const score = (v: number | null, max = v !== null && v > 10 ? 100 : 10) => (v === null ? '—' : `${Math.round(v * 10) / 10} / ${max}`);
 
 /** The employer's interview report (deeptech GET /hire/interviews/:id/report/pdf). Plain, printable. */
 export function renderInterviewReport(r: InterviewReport): Promise<Buffer> {

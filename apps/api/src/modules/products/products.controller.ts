@@ -84,7 +84,7 @@ export class AdminProductsController {
   }
 
   @Patch(':id/status')
-  review(@Param('id') id: string, @Body() dto: ReviewProductDto) {
-    return this.svc.review(id, dto.status, dto.note);
+  review(@Param('id') id: string, @Body() dto: ReviewProductDto, @CurrentUser() user: User) {
+    return this.svc.review(id, dto.status, dto.note, user);
   }
 }

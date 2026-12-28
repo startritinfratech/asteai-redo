@@ -8,6 +8,7 @@ import { submitProblem } from './product-rules';
 import { ProductsService } from './products.service';
 import type { ProductDto } from './dto/product.dto';
 
+const admin = { id: 'admin-1', role: 'Admin', firstName: 'Ops', lastName: 'Admin' } as User;
 const seller = { id: 'u-seller', role: 'Freelancer' } as User;
 const stranger = { id: 'u-x', role: 'Freelancer' } as User;
 
@@ -102,14 +103,14 @@ describe('ProductsService seller lifecycle', () => {
 
 describe('ProductsService admin review', () => {
   it('requires a note to reject', async () => {
-    await assert.rejects(setup([]).svc.review('PRD-1', 'rejected', undefined), BadRequestException);
+    await assert.rejects(setup([]).svc.review('PRD-1', 'rejected', undefined, admin), BadRequestException);
   });
 
   it('only reviews pending products, and tells the seller', async () => {
     const none = setup([]);
-    await assert.rejects(none.svc.review('PRD-1', 'active', undefined), ConflictException);
+    await assert.rejects(none.svc.review('PRD-1', 'active', undefined, admin), ConflictException);
     const ok = setup([[/UPDATE products SET status/, [product({ status: 'active', published_at: new Date() })]]]);
-    assert.equal((await ok.svc.review('PRD-1', 'active', undefined)).status, 'active');
+    assert.equal((await ok.svc.review('PRD-1', 'active', undefined, admin)).status, 'active');
     assert.match(ok.sent[0], /^u-seller:.*is live/);
   });
 });

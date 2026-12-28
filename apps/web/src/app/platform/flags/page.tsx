@@ -28,7 +28,7 @@ export default function FlagsPage() {
       <PageHeader
         eyebrow="Master Control"
         title="Feature Flags & Kill-Switches"
-        sub="Toggle experimental platform capabilities, manage AI service cut-overs, and enforce system-wide controls without redeployment."
+        sub="Switches are saved and logged. No feature reads them yet, so changing one does not turn anything on or off."
       />
 
       {isLoading && <Empty message="Loading feature flags…" />}

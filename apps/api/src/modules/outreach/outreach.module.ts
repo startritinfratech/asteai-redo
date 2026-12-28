@@ -30,7 +30,7 @@ export class CreateCampaignDto {
   @ApiProperty({ example: 'Hi {{firstName}},\n\n…\n\n{{senderName}}' }) @IsString() @MinLength(10) @MaxLength(10_000) bodyTemplate!: string;
   @ApiPropertyOptional({ minimum: 1, maximum: 300, default: 60 }) @IsOptional() @IsInt() @Min(1) @Max(300) ratePerMinute?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) requisitionId?: string;
-  @ApiPropertyOptional() @IsOptional() @IsUUID() poolId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID('loose') poolId?: string;
   @ApiPropertyOptional({ type: [String] }) @IsOptional() @IsArray() @ArrayMaxSize(12) @Matches(/^[a-z0-9_]{1,40}$/, { each: true }) poolColumns?: string[];
   @ApiPropertyOptional({ type: [RecipientDto] })
   @IsOptional() @IsArray() @ArrayMaxSize(MAX_RECIPIENTS) @ValidateNested({ each: true }) @Type(() => RecipientDto)

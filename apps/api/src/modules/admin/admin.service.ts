@@ -3,16 +3,18 @@ import { Pool } from 'pg';
 import type { AdminStats } from '@asteai/types';
 import { DB_POOL } from '../../database/database.module';
 
+/** Used until an admin changes one; changes are kept in platform_settings under this key. */
+const FLAGS_KEY = 'feature_flags';
+const DEFAULT_FLAGS: Record<string, boolean> = {
+  ai_voice_assistant: true,
+  deeptech_evaluator: true,
+  instant_payouts: true,
+  public_cert_verification: true,
+  mock_interviews_free: true,
+};
+
 @Injectable()
 export class AdminService {
-  private flags: Record<string, boolean> = {
-    ai_voice_assistant: true,
-    deeptech_evaluator: true,
-    instant_payouts: true,
-    public_cert_verification: true,
-    mock_interviews_free: true,
-  };
-
   constructor(@Inject(DB_POOL) private readonly db: Pool) {}
 
   async getMasterStats(): Promise<AdminStats> {
@@ -40,12 +42,19 @@ export class AdminService {
     return rows;
   }
 
-  async getFeatureFlags() {
-    return this.flags;
+  async getFeatureFlags(): Promise<Record<string, boolean>> {
+    const { rows } = await this.db.query<{ value: Record<string, boolean> }>(
+      `SELECT value FROM platform_settings WHERE key = $1`, [FLAGS_KEY],
+    );
+    return { ...DEFAULT_FLAGS, ...(rows[0]?.value ?? {}) };
   }
 
   async setFeatureFlag(name: string, value: boolean, actorId: string) {
-    this.flags[name] = value;
+    await this.db.query(
+      `INSERT INTO platform_settings (key, value) VALUES ($1, jsonb_build_object($2::text, $3::boolean))
+       ON CONFLICT (key) DO UPDATE SET value = platform_settings.value || EXCLUDED.value, updated_at = NOW()`,
+      [FLAGS_KEY, name, value],
+    );
     await this.db.query(
       `INSERT INTO audit_log (actor_id, action, entity, meta)
        VALUES ($1, 'set_feature_flag', $2, $3)`,
@@ -56,7 +65,7 @@ export class AdminService {
 
   async getTrustMetrics() {
     const [openDisputes, integrityFlags, unverifiedUsers] = await Promise.all([
-      this.db.query(`SELECT COUNT(*) FROM disputes WHERE status = 'Open' OR status = 'In Review'`),
+      this.db.query(`SELECT COUNT(*) FROM disputes WHERE status IN ('open', 'awaiting_response', 'under_review')`),
       this.db.query(`SELECT COUNT(*) FROM integrity_queue WHERE status = 'Open'`),
       this.db.query(`SELECT COUNT(*) FROM user_accounts WHERE email_verified = FALSE AND account_status = 'active'`),
     ]);
@@ -64,8 +73,6 @@ export class AdminService {
       activeDisputes: parseInt(openDisputes.rows[0]?.count || '0', 10),
       flaggedSessions: parseInt(integrityFlags.rows[0]?.count || '0', 10),
       pendingVerifications: parseInt(unverifiedUsers.rows[0]?.count || '0', 10),
-      fraudScore: 'Low (0.02%)',
-      sslStatus: 'TLS 1.3 Active',
     };
   }
 }

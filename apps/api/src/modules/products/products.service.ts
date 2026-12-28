@@ -148,18 +148,28 @@ export class ProductsService {
     return rows.map(mine);
   }
 
-  async review(id: string, status: 'active' | 'rejected', note: string | undefined): Promise<MyProduct> {
+  /** Approve or reject a pending product, or take a live (or paused) one down by rejecting it. */
+  async review(id: string, status: 'active' | 'rejected', note: string | undefined, admin: User): Promise<MyProduct> {
     if (status === 'rejected' && !note) throw new BadRequestException('Give the seller a reason when rejecting');
     return withTransaction(this.db, async (client) => {
       const { rows } = await client.query<ProductRow>(
         `UPDATE products SET status = $2::text, review_note = $3,
                 published_at = CASE WHEN $2::text = 'active' THEN COALESCE(published_at, NOW()) ELSE published_at END,
                 updated_at = NOW()
-          WHERE id = $1 AND status = 'pending' RETURNING *`,
-        [id, status, note ?? null],
+          WHERE id = $1 AND status = ANY($4::text[]) RETURNING *`,
+        [id, status, note ?? null, status === 'active' ? ['pending'] : ['pending', 'active', 'paused']],
       );
-      if (!rows.length) throw new ConflictException('Only a pending product can be reviewed');
+      if (!rows.length) {
+        throw new ConflictException(status === 'active' ? 'Only a pending product can be approved' : 'Only a pending or published product can be rejected');
+      }
       const p = rows[0];
+      await client.query(
+        `INSERT INTO audit_log (actor_id, actor_name, role, action, entity, meta) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          admin.id, [admin.firstName, admin.lastName].filter(Boolean).join(' '), admin.role,
+          status === 'active' ? 'Product approved' : 'Product rejected', id, JSON.stringify({ title: p.title, note: note ?? null }),
+        ],
+      );
       await this.notifications.send(
         p.seller_id,
         status === 'active' ? `Your product "${p.title}" is live` : `Your product "${p.title}" was not approved: ${note}`,

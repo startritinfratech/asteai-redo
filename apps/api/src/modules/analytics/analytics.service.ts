@@ -30,14 +30,14 @@ export class AnalyticsService {
 
   async getFairnessReport(tenantId: string) {
     const { rows } = await this.db.query(
-      `SELECT c.lang, COUNT(*) AS total,
+      `SELECT u.preferred_language AS lang, COUNT(*) AS total,
               AVG(ar.fit_score) AS avg_fit,
               COUNT(*) FILTER (WHERE a.stage IN ('Shortlisted', 'Interview', 'Offer', 'Joined')) AS shortlisted
        FROM applications a
-       JOIN candidates c ON a.candidate_id = c.id
+       JOIN user_accounts u ON u.id = a.candidate_id
        LEFT JOIN assessment_results ar ON ar.id = a.result_id
        WHERE a.tenant_id = $1
-       GROUP BY c.lang`,
+       GROUP BY u.preferred_language`,
       [tenantId],
     );
     return rows;

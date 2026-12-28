@@ -639,6 +639,17 @@ describe('ContractsService.cancel', () => {
     assert.deepEqual(sent.map((s) => s.userId).sort(), ['buyer-1', 'buyer-1', 'exp-1']);
   });
 
+  it('closes the open disputes when an admin cancels a disputed contract', async () => {
+    const funded = { escrow_funded: '1000.00', released: '0.00' };
+    const { svc, sql } = setup([
+      { rows: [contractRow({ status: 'disputed', ...funded })] },
+      { rows: [contractRow({ status: 'cancelled', refund_due: '1000.00', ...funded })] },
+      { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, ...reload({ status: 'cancelled', refund_due: '1000.00', ...funded }),
+    ]);
+    await svc.cancel('CT-1', 'Settled outside', admin);
+    assert.ok(sql.some((q) => /UPDATE disputes\s+SET status = 'resolved', resolution = 'no_action'/.test(q)));
+  });
+
   it('refuses the expert and finished contracts', async () => {
     const a = setup([{ rows: [contractRow()] }]);
     await assert.rejects(a.svc.cancel('CT-1', 'nope', expert), status(403));

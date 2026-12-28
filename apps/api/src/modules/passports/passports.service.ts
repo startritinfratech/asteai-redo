@@ -33,7 +33,17 @@ export class PassportsService {
     if (row.user_id !== user.id && user.role !== 'Admin' && !row.discoverable) {
       throw new NotFoundException(`Passport ${id} not found`);
     }
-    return mapPassportRow(row);
+    return this.viewFor(row, user);
+  }
+
+  /** Outsiders don't learn whose passport it is unless the holder shows their identity. */
+  private viewFor(row: PassportRow, user: Pick<User, 'id' | 'role'>) {
+    const passport = mapPassportRow(row);
+    if (row.user_id !== user.id && user.role !== 'Admin' && !row.show_identity) {
+      passport.userId = '';
+      delete passport.holderName;
+    }
+    return passport;
   }
 
   /** Issue / reissue a passport after an assessment result is sealed. */
@@ -83,7 +93,10 @@ export class PassportsService {
 
     const passport = mapPassportRow(p);
     // Respect the holder's identity setting.
-    if (!p.show_identity) delete passport.holderName;
+    if (!p.show_identity) {
+      delete passport.holderName;
+      passport.userId = '';
+    }
     return { valid: true, passport };
   }
 
@@ -97,16 +110,25 @@ export class PassportsService {
     return mapPassportRow(rows[0]);
   }
 
-  /** An employer or admin records that they checked this passport. Atomic append. */
+  /**
+   * An employer, buyer or admin records that they checked a passport they can see. Once per
+   * name and day, so one account can't inflate the count. Atomic append.
+   */
   async addVerification(id: string, user: User) {
     const row = await this.load(id);
     if (row.user_id === user.id) throw new ForbiddenException('You cannot verify your own passport');
-    const entry = JSON.stringify([{ t: Date.now(), by: `${user.firstName} ${user.lastName}`.trim() }]);
+    if (user.role !== 'Admin' && !row.discoverable) throw new NotFoundException(`Passport ${id} not found`);
+    const by = `${user.firstName} ${user.lastName}`.trim();
+    const now = Date.now();
+    const entry = JSON.stringify([{ t: now, by }]);
     const { rows } = await this.db.query<PassportRow>(
       `UPDATE passports SET verifications = verifications || $1::jsonb, updated_at = NOW()
-        WHERE id = $2 RETURNING *`,
-      [entry, id],
+        WHERE id = $2
+          AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(verifications) v
+                           WHERE v->>'by' = $3 AND (v->>'t')::numeric > $4)
+        RETURNING *`,
+      [entry, id, by, now - 86_400_000],
     );
-    return mapPassportRow(rows[0]);
+    return this.viewFor(rows[0] ?? row, user);
   }
 }

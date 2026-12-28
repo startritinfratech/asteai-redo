@@ -7,6 +7,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
  * send the refresh token to revoke just that one.
  */
 export class LogoutDto {
-  @ApiPropertyOptional() @IsOptional() @IsUUID() userId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID('loose') userId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) refreshToken?: string;
 }

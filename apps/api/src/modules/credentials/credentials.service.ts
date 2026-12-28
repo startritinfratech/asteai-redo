@@ -72,7 +72,7 @@ export class CredentialsService {
           [code, userId, kind, signed.payload, signed.signature, signed.keyId, issuedAt, expiresAt],
         );
         return {
-          code, kind, issuedAt: issuedAt.toISOString(), expiresAt: expiresAt?.toISOString() ?? null, verifyPath: `/verify/${code}`,
+          code, kind, issuedAt: issuedAt.toISOString(), expiresAt: expiresAt?.toISOString() ?? null, verifyPath: `/verify/credential/${code}`,
         };
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
@@ -135,7 +135,7 @@ export class CredentialsService {
     );
     return rows.map((r) => ({
       code: r.code, kind: r.kind, issuedAt: r.issued_at, expiresAt: r.expires_at,
-      revokedAt: r.revoked_at, verifyPath: `/verify/${r.code}`,
+      revokedAt: r.revoked_at, verifyPath: `/verify/credential/${r.code}`,
     }));
   }
 

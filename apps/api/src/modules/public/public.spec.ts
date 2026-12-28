@@ -9,7 +9,7 @@ import { PublicService } from './public.service';
 const row = (id: string, publishedAt: string, over: Partial<PublicJobRow> = {}): PublicJobRow => ({
   id, title: 'Engineer', func: 'Engineering', brief: 'Build things', location_type: 'remote', location: 'India',
   salary_min: '1000000', salary_max: '2000000', salary_currency: 'INR', requirements: ['5+ years'],
-  employment_type: 'full_time', frontline_role: null, published_at: new Date(publishedAt), expires_at: null,
+  employment_type: 'full_time', frontline_role: null, published_at: new Date(publishedAt), published_key: publishedAt, expires_at: null,
   company_name: 'Acme', company_logo: null, company_website: 'https://acme.com', application_count: 3, ...over,
 });
 
@@ -49,12 +49,12 @@ describe('job board helpers', () => {
 
 describe('PublicService.listJobs', () => {
   it('fetches limit + 1 to decide the next cursor, and returns limit items', async () => {
-    const rows = [row('REQ-3', '2026-11-03T00:00:00Z'), row('REQ-2', '2026-11-02T00:00:00Z'), row('REQ-1', '2026-11-01T00:00:00Z')];
+    const rows = [row('REQ-3', '2026-11-03T00:00:00Z'), row('REQ-2', '2026-11-02T00:00:00.123456Z'), row('REQ-1', '2026-11-01T00:00:00Z')];
     const db = fakeDb([[/COUNT\(\*\)::int AS total/, [{ total: 3 }]], [/ORDER BY r.published_at DESC/, rows]]);
     const page = await new PublicService(db.pool).listJobs({}, 2);
     assert.deepEqual(page.items.map((j) => j.id), ['REQ-3', 'REQ-2']);
     assert.equal(page.total, 3);
-    assert.deepEqual(decodeCursor(page.nextCursor!), { publishedAt: '2026-11-02T00:00:00.000Z', id: 'REQ-2' });
+    assert.deepEqual(decodeCursor(page.nextCursor!), { publishedAt: '2026-11-02T00:00:00.123456Z', id: 'REQ-2' }, 'keeps the microseconds');
     assert.equal(db.all(/ORDER BY/)[0].params.at(-1), 3);
   });
 

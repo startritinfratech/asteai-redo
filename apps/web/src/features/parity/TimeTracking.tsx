@@ -10,6 +10,12 @@ import styles from './parity.module.css';
 
 const STATUS_COLOR = { draft: 'grey', submitted: 'amber', approved: 'mint', rejected: 'rose', open: 'amber', finished: 'mint' } as const;
 
+/** Today in the viewer's own timezone, as the date input wants it. */
+function localToday(): string {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
 /** deeptech time entries and sprint work logs on hourly / daily / sprint contracts. */
 export function TimeTracking({ contractId }: { contractId: string }) {
   const role = useAuthStore((s) => s.user?.role);
@@ -17,7 +23,7 @@ export function TimeTracking({ contractId }: { contractId: string }) {
   const { data: entries, mutate: refreshEntries, error } = useSWR(`/contracts/${contractId}/time-entries`, () => worklogApi.entries(contractId));
   const { data: summary, mutate: refreshSummary } = useSWR(`/contracts/${contractId}/time-entries/summary`, () => worklogApi.summary(contractId));
   const { data: logs, mutate: refreshLogs } = useSWR(`/contracts/${contractId}/work-logs`, () => worklogApi.logs(contractId));
-  const [entry, setEntry] = useState({ workDate: new Date().toISOString().slice(0, 10), hours: '1', description: '' });
+  const [entry, setEntry] = useState({ workDate: localToday(), hours: '1', description: '' });
   const [sprint, setSprint] = useState({ title: '', summary: '' });
   const [problem, setProblem] = useState<string | null>(null);
 

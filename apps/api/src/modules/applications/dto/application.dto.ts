@@ -7,8 +7,8 @@ export class AdvanceStageDto {
   @IsIn(APPLICATION_STAGES as readonly string[])
   stage: ApplicationStage;
 
-  /** Display name recorded in the history; defaults to the acting user's name. */
-  @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(120) by?: string;
+  /** Accepted from older clients but ignored: the history always records the signed-in user. */
+  @ApiProperty({ required: false, deprecated: true }) @IsOptional() @IsString() @MaxLength(120) by?: string;
 
   /**
    * The stage the caller saw. If the application has moved since (another recruiter),

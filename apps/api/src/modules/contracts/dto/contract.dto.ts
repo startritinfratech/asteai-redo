@@ -1,8 +1,9 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsNumber, IsObject, IsOptional, IsString, Matches, Max,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsNumber, IsObject, IsOptional, IsString, Max,
   MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
+import { IsCalendarDate } from '../../../common/validators/is-calendar-date';
 import { ApiProperty } from '@nestjs/swagger';
 import { CONTRACT_STATUSES, ENGAGEMENT_MODELS, SUPPORTED_CURRENCIES, type ContractStatus, type EngagementModel } from '../contract.types';
 
@@ -10,7 +11,7 @@ export class ContractMilestoneInputDto {
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(200) title: string;
   @ApiProperty() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(1e10) amount: number;
   @ApiProperty({ required: false, example: '2026-12-31' })
-  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dueDate must be YYYY-MM-DD' }) dueDate?: string;
+  @IsOptional() @IsCalendarDate() dueDate?: string;
 }
 
 export class CreateContractDto {

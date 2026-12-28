@@ -22,7 +22,7 @@ export function ProductApprovals() {
 
   return (
     <div className={styles.page}>
-      <PageHeader eyebrow="Admin" title="Product approvals" sub="Approved products appear in the public catalogue. A rejection needs a note; the seller sees it." />
+      <PageHeader eyebrow="Admin" title="Product approvals" sub="Approved products appear in the public catalogue. Rejecting (or taking down a live product) needs a note; the seller sees it." />
       <Chips label="Product status" value={status} onChange={setStatus} options={SHOWN.map((s) => ({ id: s, label: PRODUCT_STATUS_LABEL[s] }))} />
       {isLoading && <Empty message="Loading…" />}
       {error && <Empty message={errorMessage(error, 'Could not load the queue.')} />}
@@ -59,13 +59,13 @@ function Item({ p, onDone }: { p: MyProduct; onDone: () => void }) {
       <span className={styles.muted}>{p.sellerName} · {p.category} · {rupees(p.priceMinor)} · tags: {p.tags.join(', ') || '—'}</span>
       <p className={styles.cardText}>{p.summary}</p>
       <p className={styles.note} style={{ whiteSpace: 'pre-wrap' }}>{p.description}</p>
-      {p.status === 'pending' && (
+      {p.status !== 'rejected' && (
         <>
-          <Field label="Note to the seller (required to reject)"><textarea rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} /></Field>
+          <Field label="Note to the seller (required to reject or take down)"><textarea rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} /></Field>
           {fail && <p className={styles.error} role="alert">{fail}</p>}
           <div className={styles.row}>
-            <Button variant={['sm', 'mint']} disabled={busy} onClick={() => decide('active')}>Approve</Button>
-            <Button variant={['sm', 'rose']} disabled={busy} onClick={() => decide('rejected')}>Reject</Button>
+            {p.status === 'pending' && <Button variant={['sm', 'mint']} disabled={busy} onClick={() => decide('active')}>Approve</Button>}
+            <Button variant={['sm', 'rose']} disabled={busy} onClick={() => decide('rejected')}>{p.status === 'pending' ? 'Reject' : 'Take down'}</Button>
           </div>
         </>
       )}

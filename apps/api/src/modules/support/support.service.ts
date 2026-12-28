@@ -5,6 +5,7 @@ import type {
 } from '@asteai/types';
 import { DB_POOL, withTransaction } from '../../database/database.module';
 import { generateId } from '../../common/utils/ids';
+import { ACCOUNT_ACTIVE_SQL } from '../auth/account-status';
 import { EmailService } from '../email/email.service';
 import type { AdminUpdateTicketDto, CreateTicketDto } from './dto/support.dto';
 
@@ -133,6 +134,12 @@ export class SupportService {
   }
 
   async adminUpdate(id: string, dto: AdminUpdateTicketDto): Promise<SupportTicket> {
+    if (dto.assigneeId) {
+      const { rows: staff } = await this.db.query(
+        `SELECT 1 FROM user_accounts WHERE id = $1 AND role = 'Admin' AND ${ACCOUNT_ACTIVE_SQL}`, [dto.assigneeId],
+      );
+      if (!staff.length) throw new BadRequestException('Tickets can only be assigned to an active admin');
+    }
     const { rows } = await this.db.query<TicketRow>(
       `UPDATE support_tickets SET status = COALESCE($2, status), assignee_id = COALESCE($3, assignee_id), updated_at = NOW()
         WHERE id = $1 RETURNING *`,

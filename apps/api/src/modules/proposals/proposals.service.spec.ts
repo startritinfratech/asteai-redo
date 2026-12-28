@@ -96,14 +96,23 @@ describe('ProposalsService responses (camelCase Proposal)', () => {
     assert.ok(!('project_id' in out));
   });
 
-  it('maps a submitted proposal, and the existing one on a repeat bid', async () => {
+  it('maps a submitted proposal, and revises it on a repeat bid', async () => {
     const created = fakePool([{ rows: [{ stage: 'Open for Bids' }] }, { rows: [row()] }]);
     const dto = { projectId: 'PRJ-1', price: 45000.5, days: 10 };
     const first = await new ProposalsService(created.pool).submit(dto, { id: 'fl-1' } as User);
     assert.equal(first.price, 45000.5);
     assert.ok(!('contractId' in first));
-    const repeat = fakePool([{ rows: [{ stage: 'Open for Bids' }] }, { rows: [] }, { rows: [row({ note: 'hi' })] }]);
+    const repeat = fakePool([{ rows: [{ stage: 'Open for Bids' }] }, { rows: [row({ note: 'hi' })] }]);
     assert.equal((await new ProposalsService(repeat.pool).submit(dto, { id: 'fl-1' } as User)).note, 'hi');
+    assert.match(repeat.sql[1], /DO UPDATE\s+SET price = EXCLUDED\.price/);
+  });
+
+  it('refuses a new bid with 409 once the earlier one was declined or withdrawn', async () => {
+    const closed = fakePool([{ rows: [{ stage: 'Open for Bids' }] }, { rows: [] }]);
+    await assert.rejects(
+      new ProposalsService(closed.pool).submit({ projectId: 'PRJ-1', price: 1, days: 1 }, { id: 'fl-1' } as User),
+      (e: { getStatus(): number }) => e.getStatus() === 409,
+    );
   });
 });
 

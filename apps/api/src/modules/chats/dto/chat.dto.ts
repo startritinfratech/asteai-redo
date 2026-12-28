@@ -5,7 +5,7 @@ import { MESSAGE_MAX_LENGTH } from '../chat.types';
 
 export class StartChatDto {
   @ApiProperty({ description: 'The other person in the chat' })
-  @IsUUID() userId: string;
+  @IsUUID('loose') userId: string;
 
   @ApiPropertyOptional({ description: 'Project the conversation is about (buyer ↔ freelancer)' })
   @IsOptional() @IsString() @MaxLength(32) projectId?: string;

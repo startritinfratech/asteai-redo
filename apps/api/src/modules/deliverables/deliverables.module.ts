@@ -24,7 +24,7 @@ export class DeliverableUploadDto {
   /** A gig order (its contract is used), or a contract + milestone. */
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(32) orderId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(32) contractId?: string;
-  @ApiPropertyOptional() @IsOptional() @IsUUID() milestoneId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID('loose') milestoneId?: string;
   @ApiProperty() @IsString() @MinLength(3) @MaxLength(200) fileName!: string;
   @ApiProperty() @IsString() @MaxLength(120) contentType!: string;
   @ApiProperty() @IsInt() @Min(1) @Max(DELIVERABLE_MAX_BYTES) sizeBytes!: number;

@@ -24,8 +24,8 @@ export class ProjectsController {
   constructor(private readonly svc: ProjectsService) {}
 
   @Get('open')
-  findOpen(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return this.svc.findOpen(paginate(page, pageSize));
+  findOpen(@CurrentUser() user: User, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    return this.svc.findOpen(paginate(page, pageSize), user);
   }
 
   @Get('mine')

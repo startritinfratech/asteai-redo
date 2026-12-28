@@ -26,9 +26,8 @@ export class HealthController {
       status: 'online',
       name: 'AsteAI Platform API',
       version: '1.0.0',
-      message: 'AsteAI REST API is running. Open http://localhost:3000 in your browser for the Web UI.',
+      message: 'AsteAI REST API is running.',
       links: {
-        webApp: 'http://localhost:3000',
         swaggerDocs: '/api/docs',
         health: '/livez',
       },

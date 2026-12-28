@@ -4,16 +4,17 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsDateString, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { Pool } from 'pg';
 import type { User } from '@asteai/types';
+import { IsCalendarDate } from '../../common/validators/is-calendar-date';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { DB_POOL } from '../../database/database.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { NotificationsService } from '../notifications/notifications.service';
 
 class TimeEntryDto {
-  @IsDateString() workDate!: string;
+  @IsCalendarDate() workDate!: string;
   @IsInt() @Min(1) @Max(1440) minutes!: number;
   @IsString() @MinLength(3) @MaxLength(2000) description!: string;
 }
@@ -23,8 +24,8 @@ class ReviewDto { @IsOptional() @IsString() @MaxLength(1000) note?: string }
 class WorkLogDto {
   @IsString() @MinLength(3) @MaxLength(200) title!: string;
   @IsOptional() @IsString() @MaxLength(4000) summary?: string;
-  @IsOptional() @IsDateString() sprintStart?: string;
-  @IsOptional() @IsDateString() sprintEnd?: string;
+  @IsOptional() @IsCalendarDate() sprintStart?: string;
+  @IsOptional() @IsCalendarDate() sprintEnd?: string;
 }
 
 class FinishSprintDto { @IsOptional() @IsString() @MaxLength(4000) summary?: string }
@@ -62,10 +63,11 @@ export class WorklogService {
 
   async logTime(user: Actor, contractId: string, dto: TimeEntryDto) {
     await this.asExpert(user, contractId);
-    if (new Date(dto.workDate) > new Date()) throw new BadRequestException('Time cannot be logged for a future date');
+    // "Today" is the expert's own date, which can be up to 14 hours ahead of UTC.
+    if (Date.parse(dto.workDate) > Date.now() + 14 * 3_600_000) throw new BadRequestException('Time cannot be logged for a future date');
     const { rows } = await this.db.query(
       `INSERT INTO time_entries (contract_id, expert_id, work_date, minutes, description) VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [contractId, user.id, dto.workDate.slice(0, 10), dto.minutes, dto.description],
+      [contractId, user.id, dto.workDate, dto.minutes, dto.description],
     );
     return rows[0];
   }
@@ -125,9 +127,12 @@ export class WorklogService {
 
   async createLog(user: Actor, contractId: string, dto: WorkLogDto) {
     await this.asExpert(user, contractId);
+    if (dto.sprintStart && dto.sprintEnd && dto.sprintEnd < dto.sprintStart) {
+      throw new BadRequestException('The sprint cannot end before it starts');
+    }
     const { rows } = await this.db.query(
       `INSERT INTO work_logs (contract_id, expert_id, title, summary, sprint_start, sprint_end) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [contractId, user.id, dto.title, dto.summary ?? '', dto.sprintStart?.slice(0, 10) ?? null, dto.sprintEnd?.slice(0, 10) ?? null],
+      [contractId, user.id, dto.title, dto.summary ?? '', dto.sprintStart ?? null, dto.sprintEnd ?? null],
     );
     return rows[0];
   }

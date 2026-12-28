@@ -20,6 +20,10 @@ for (const line of envText.split(/\r?\n/)) {
   const m = line.match(/^([^#=]+)=(.*)$/);
   if (m) env[m[1].trim()] = m[2].trim();
 }
+// What is set in the shell wins over the file, so another database (a local one) can be seeded.
+for (const [key, value] of Object.entries(process.env)) {
+  if (key.startsWith('DATABASE_') && value) env[key] = value;
+}
 
 // The seed creates demo accounts with a published password (and an admin). Never against
 // production unless someone explicitly asks for it on the command line.
@@ -38,11 +42,11 @@ const client = new pg.Client({
   database: env.DATABASE_NAME,
   user: env.DATABASE_USER,
   password: env.DATABASE_PASSWORD,
-  ssl: { rejectUnauthorized: false },
+  ssl: env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
 });
 
 await client.connect();
-console.log('Connected to RDS for seeding.');
+console.log(`Connected to ${env.DATABASE_HOST} for seeding.`);
 
 const DEFAULT_PASSWORD = 'Password123!';
 const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 12);
@@ -462,8 +466,9 @@ const disputes = [
     projectId: 'PRJ-1037',
     raisedBy: '55555555-5555-5555-5555-555555555555',
     raisedAgainst: '44444444-4444-4444-4444-444444444444',
-    reason: 'Scope clarification on nightly automated benchmark suite',
-    status: 'In Review',
+    reasonCode: 'scope',
+    description: 'Scope clarification on nightly automated benchmark suite',
+    status: 'under_review',
     timeline: JSON.stringify([
       { date: '2026-11-01', note: 'Dispute initiated by Buyer regarding test harness metrics' },
       { date: '2026-11-02', note: 'Freelancer submitted architecture specification update' },
@@ -473,10 +478,10 @@ const disputes = [
 
 for (const d of disputes) {
   await client.query(
-    `INSERT INTO disputes (id, project_id, raised_by, raised_against, reason, status, timeline)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+    `INSERT INTO disputes (id, project_id, raised_by, against_user, reason_code, description, status, legacy_timeline, source, respond_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, 'legacy_project', NOW() + INTERVAL '72 hours')
      ON CONFLICT (id) DO NOTHING`,
-    [d.id, d.projectId, d.raisedBy, d.raisedAgainst, d.reason, d.status, d.timeline]
+    [d.id, d.projectId, d.raisedBy, d.raisedAgainst, d.reasonCode, d.description, d.status, d.timeline]
   );
 }
 console.log('Disputes seeded.');

@@ -29,12 +29,20 @@ const WITH_BUYER = `SELECT p.*, CONCAT_WS(' ', u.first_name, u.last_name) AS buy
 export class ProjectsService {
   constructor(@Inject(DB_POOL) private readonly db: Pool) {}
 
-  async findOpen({ pageSize, offset }: Pagination) {
+  /**
+   * The board experts bid from. A project under NDA is listed (so it can get bids) with its
+   * title, domain and budget only; findOne refuses the rest to outsiders too.
+   */
+  async findOpen({ pageSize, offset }: Pagination, user: Pick<User, 'id' | 'role'>) {
     const { rows } = await this.db.query<ProjectRow>(
       `${WITH_BUYER} WHERE p.stage = 'Open for Bids' ORDER BY p.created_at DESC LIMIT $1 OFFSET $2`,
       [pageSize, offset],
     );
-    return rows.map(mapProjectRow);
+    return rows.map((row) => {
+      const project = mapProjectRow(row);
+      if (!row.nda_required || row.buyer_id === user.id || user.role === 'Admin') return project;
+      return { ...project, description: '', milestones: [], buyerName: undefined };
+    });
   }
 
   async findForUser(userId: string, role: 'buyer' | 'freelancer') {

@@ -60,20 +60,19 @@ export class ProposalsService {
       if (errors.length) throw new BadRequestException(errors.join('; '));
     }
 
-    // Idempotent: a second bid (even a concurrent one) returns the existing proposal.
+    // One bid per expert and project: bidding again while it is open revises that bid.
     const { rows } = await this.db.query<ProposalRow>(
       `INSERT INTO proposals (id, project_id, expert_id, price, days, note, sow)
        VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)
-       ON CONFLICT (project_id, expert_id) DO NOTHING
+       ON CONFLICT (project_id, expert_id) DO UPDATE
+         SET price = EXCLUDED.price, days = EXCLUDED.days, note = EXCLUDED.note, sow = EXCLUDED.sow, updated_at = NOW()
+         WHERE proposals.status <> ALL($8::text[])
        RETURNING *`,
-      [generateId('P'), dto.projectId, user.id, dto.price, dto.days, dto.note ?? '', dto.sow ? JSON.stringify(dto.sow) : null],
+      [generateId('P'), dto.projectId, user.id, dto.price, dto.days, dto.note ?? '', dto.sow ? JSON.stringify(dto.sow) : null,
+        CLOSED_STATUSES],
     );
-    if (rows.length) return mapProposalRow(rows[0]);
-    const existing = await this.db.query<ProposalRow>(
-      `SELECT * FROM proposals WHERE project_id = $1 AND expert_id = $2`,
-      [dto.projectId, user.id],
-    );
-    return mapProposalRow(existing.rows[0]);
+    if (!rows.length) throw new ConflictException('Your earlier proposal on this project was closed, so you cannot bid on it again');
+    return mapProposalRow(rows[0]);
   }
 
   /**

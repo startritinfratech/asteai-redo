@@ -58,7 +58,9 @@ export default function MarketPage() {
       {activeProject && (
         <Panel style={{ display: 'flex', flexDirection: 'column', gap: '14px', border: '1px solid var(--blue)' }}>
           <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Submit Proposal for: {activeProject.title}</h3>
-          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--fg-2)' }}>{activeProject.description}</p>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--fg-2)' }}>
+            {activeProject.description || (activeProject.ndaRequired ? 'Under NDA: the buyer shares the details after you are selected.' : '')}
+          </p>
           <div style={{ fontSize: '0.85rem', color: 'var(--fg-3)' }}>Budget Cap: ₹{activeProject.budget?.toLocaleString('en-IN')}</div>
 
           <form onSubmit={handleProposal} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -127,12 +129,12 @@ export default function MarketPage() {
             </div>
 
             <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--fg-2)', lineHeight: 1.4 }}>
-              {p.description}
+              {p.description || (p.ndaRequired ? 'Under NDA: the buyer shares the details after you are selected.' : '')}
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', paddingTop: '8px', borderTop: '1px solid var(--line)' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--fg-3)' }}>
-                {p.milestones?.length || 0} Milestones
+                {p.ndaRequired && !p.milestones?.length ? 'NDA' : `${p.milestones?.length || 0} Milestones`}
               </span>
               <Button variant="sm" onClick={() => { setActiveProject(p); setPrice(p.budget || 50000); }}>
                 Apply / Bid…

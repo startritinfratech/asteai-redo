@@ -9,6 +9,7 @@ import type { TwoFactorChallengeResponse, User } from '@asteai/types';
 import { DB_POOL, withTransaction } from '../../../database/database.module';
 import { mapUserRow, USER_COLUMNS, UserRow } from '../../users/user.mapper';
 import { ACCOUNT_ACTIVE_SQL, BlockColumns, isBlocked } from '../account-status';
+import { resetUnverifiedAccess } from '../unverified-account';
 import type { AuthTokens, SessionMeta } from '../auth.service';
 import { TwoFactorService } from '../two-factor.service';
 import { OAuthProfile, OAuthProviderName, OAuthProviderSpec, PROVIDER_SPECS } from './oauth-providers';
@@ -211,6 +212,7 @@ export class OAuthService {
       );
       let account = existing.rows[0];
       if (account) {
+        await resetUnverifiedAccess(client, account.id);
         // The provider proved the address, so it is verified for this account too.
         await client.query(`UPDATE user_accounts SET email_verified = TRUE, updated_at = NOW() WHERE id = $1`, [account.id]);
       } else {
@@ -218,7 +220,7 @@ export class OAuthService {
           `INSERT INTO user_accounts
              (email, email_canonical, first_name, last_name, role, avatar_url, auth_provider, email_verified,
               terms_accepted, terms_accepted_at)
-           VALUES ($1, LOWER($1), $2, $3, $6::user_role_enum, $4, $5, TRUE, TRUE, NOW())
+           VALUES ($1::text, LOWER($1::text), $2, $3, $6::user_role_enum, $4, $5, TRUE, TRUE, NOW())
            RETURNING ${USER_COLUMNS}, is_banned, is_suspended, suspended_until`,
           [p.email, p.firstName.slice(0, 100), p.lastName.slice(0, 100), p.avatarUrl, provider, role],
         );

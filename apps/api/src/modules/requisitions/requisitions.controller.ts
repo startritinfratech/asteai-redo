@@ -80,9 +80,10 @@ export class RequisitionsController {
     return this.svc.remove(id, user);
   }
 
+  /** Admin only: nothing is charged here, so an employer must not be able to mark it paid. */
   @Patch(':id/fund')
-  @Roles('Employer', 'Admin')
-  @ApiOperation({ summary: 'Fund SLA and activate a requisition' })
+  @Roles('Admin')
+  @ApiOperation({ summary: 'Record that the SLA was funded and start its clock (admin)' })
   fund(@Param('id') id: string, @CurrentUser() user: User) {
     return this.svc.fundSla(id, user);
   }

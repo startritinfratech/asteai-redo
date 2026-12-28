@@ -6,7 +6,7 @@ import { generateId } from '../../common/utils/ids';
 import { issueEmailToken, TEAM_INVITE_TOKEN_TTL_MS } from '../auth/email-tokens';
 import { EmailService } from '../email/email.service';
 import { mapTenantRow, TenantRow } from './tenant.mapper';
-import { AddTeamMemberDto, CreateOutreachDto, CreatePoolDto } from './dto/tenant.dto';
+import { AddTeamMemberDto, CreateOutreachDto, CreatePoolDto, CreateTenantDto } from './dto/tenant.dto';
 
 @Injectable()
 export class TenantsService {
@@ -18,6 +18,30 @@ export class TenantsService {
   async findAll(): Promise<Tenant[]> {
     const { rows } = await this.db.query<TenantRow>(`SELECT * FROM tenants ORDER BY name`);
     return rows.map(mapTenantRow);
+  }
+
+  /**
+   * Creates a company on the Free plan and puts the employer on it, once: an account that
+   * already belongs to a company is refused, so this can't be used to switch companies.
+   */
+  async createForEmployer(dto: CreateTenantDto, user: User): Promise<Tenant> {
+    return withTransaction(this.db, async (client) => {
+      const { rows: me } = await client.query<{ tenant_id: string | null }>(
+        `SELECT tenant_id FROM user_accounts WHERE id = $1 FOR UPDATE`, [user.id],
+      );
+      if (!me.length) throw new NotFoundException('Account not found');
+      if (me[0].tenant_id) throw new ConflictException('Your account already belongs to a company');
+      const { rows } = await client.query<TenantRow>(
+        `INSERT INTO tenants (id, name, industry) VALUES ($1, $2, $3) RETURNING *`,
+        [generateId('T'), dto.name, dto.industry],
+      );
+      await client.query(`UPDATE user_accounts SET tenant_id = $2, updated_at = NOW() WHERE id = $1`, [user.id, rows[0].id]);
+      await client.query(
+        `INSERT INTO audit_log (actor_id, actor_name, role, action, entity, meta) VALUES ($1, $2, $3, 'Company created', $4, $5)`,
+        [user.id, [user.firstName, user.lastName].filter(Boolean).join(' '), user.role, rows[0].id, JSON.stringify({ name: dto.name })],
+      );
+      return mapTenantRow(rows[0]);
+    });
   }
 
   async findOne(id: string): Promise<Tenant> {

@@ -1,19 +1,17 @@
 'use client';
 
 import useSWR from 'swr';
-import { fetcher } from '@/lib/api';
+import { errorMessage, fetcher } from '@/lib/api';
 import { Empty, KPI, PageHeader, Panel, Tag } from '@/components/ui';
 
 interface TrustMetrics {
   activeDisputes: number;
   flaggedSessions: number;
   pendingVerifications: number;
-  fraudScore: string;
-  sslStatus: string;
 }
 
 export default function TrustPage() {
-  const { data: metrics, isLoading } = useSWR<TrustMetrics>('/admin/trust', fetcher);
+  const { data: metrics, error, isLoading } = useSWR<TrustMetrics>('/admin/trust', fetcher);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -24,13 +22,13 @@ export default function TrustPage() {
       />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
-        <KPI value={metrics?.fraudScore ?? 'Low (0.02%)'} label="Global Fraud Risk" />
-        <KPI value={metrics?.flaggedSessions.toString() ?? '1'} label="Flagged AI Sessions" />
-        <KPI value={metrics?.activeDisputes.toString() ?? '1'} label="Escrow Disputes" />
-        <KPI value={metrics?.sslStatus ?? 'TLS 1.3 Active'} label="Cryptographic Security" />
+        <KPI value={metrics?.flaggedSessions ?? '—'} label="Flagged AI Sessions" />
+        <KPI value={metrics?.activeDisputes ?? '—'} label="Open Disputes" />
+        <KPI value={metrics?.pendingVerifications ?? '—'} label="Unverified Email Addresses" />
       </div>
 
       {isLoading && <Empty message="Loading trust metrics…" />}
+      {error && <Empty message={errorMessage(error, 'Could not load the trust metrics.')} />}
 
       <Panel style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Active Safety Policies</h3>

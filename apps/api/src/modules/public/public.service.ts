@@ -52,7 +52,7 @@ export class PublicService {
     return {
       items: rows.map(mapPublicJob),
       total: count.rows[0]?.total ?? 0,
-      nextCursor: page.rows.length > limit && last ? encodeCursor({ publishedAt: last.published_at.toISOString(), id: last.id }) : null,
+      nextCursor: page.rows.length > limit && last ? encodeCursor({ publishedAt: last.published_key, id: last.id }) : null,
     };
   }
 

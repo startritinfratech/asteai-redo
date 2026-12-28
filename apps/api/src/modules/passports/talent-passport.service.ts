@@ -206,7 +206,7 @@ export class TalentPassportService {
         updatedAt: new Date(c.updated_at).toISOString(),
       })),
       credentials: creds.rows.map((c) => ({
-        code: c.code, kind: c.kind, issuedAt: new Date(c.issued_at).toISOString(), verifyPath: `/verify/${c.code}`,
+        code: c.code, kind: c.kind, issuedAt: new Date(c.issued_at).toISOString(), verifyPath: `/verify/credential/${c.code}`,
       })),
       updatedAt: new Date(row.updated_at).toISOString(),
     };

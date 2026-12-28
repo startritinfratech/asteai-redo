@@ -17,6 +17,7 @@ export const PUBLIC_JOB_WHERE = `r.is_public AND r.status = 'Open' AND r.approva
 export const PUBLIC_JOB_SELECT = `
   r.id, r.title, r.func, r.brief, r.location_type, r.location, r.salary_min, r.salary_max, r.salary_currency,
   r.requirements, r.employment_type, r.frontline_role, r.published_at, r.expires_at,
+  to_char(r.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_key,
   t.name AS company_name, t.logo_url AS company_logo, t.website AS company_website,
   (SELECT COUNT(*) FROM applications a WHERE a.requisition_id = r.id)::int AS application_count`;
 
@@ -24,6 +25,8 @@ export interface PublicJobRow {
   id: string; title: string; func: string; brief: string | null; location_type: JobLocationType; location: string | null;
   salary_min: string | null; salary_max: string | null; salary_currency: string; requirements: string[];
   employment_type: EmploymentType; frontline_role: string | null; published_at: Date; expires_at: Date | null;
+  /** published_at to the microsecond: a JS Date drops them, and the cursor would skip jobs published together. */
+  published_key: string;
   company_name: string; company_logo: string | null; company_website: string | null; application_count: number;
 }
 

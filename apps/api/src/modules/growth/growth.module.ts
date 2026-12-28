@@ -27,7 +27,7 @@ class ClaimReferralDto { @IsString() @MaxLength(20) code!: string }
 class PaypalOrderDto {
   @IsIn(['credit_topup', 'certificate']) purpose!: 'credit_topup' | 'certificate';
   @IsOptional() @IsString() @MaxLength(40) packId?: string;
-  @IsOptional() @IsUUID() interviewId?: string;
+  @IsOptional() @IsUUID('loose') interviewId?: string;
   @IsOptional() @IsString() @MaxLength(40) couponCode?: string;
 }
 
@@ -39,7 +39,7 @@ class PublicOptOutDto extends BotCheckDto {
 }
 
 class IncomingMatchDto implements IncomingMatch {
-  @IsUUID() userId!: string;
+  @IsUUID('loose') userId!: string;
   @IsIn(['job', 'profile']) kind!: 'job' | 'profile';
   @IsString() @MaxLength(40) source!: string;
   @IsString() @MaxLength(2000) sourceUrl!: string;

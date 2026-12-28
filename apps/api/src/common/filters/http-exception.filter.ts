@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ExceptionFilter,
   Catch,
   ArgumentsHost,
@@ -7,12 +8,20 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { isBadValueError } from '../utils/pg-errors';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(thrown: unknown, host: ArgumentsHost) {
+    // A value the database cannot store is a bad request, not a server failure. The
+    // details stay in the log: they can name tables and columns.
+    let exception = thrown;
+    if (isBadValueError(thrown)) {
+      this.logger.warn(`Refused by the database: ${(thrown as Error).message}`);
+      exception = new BadRequestException('A value in the request is not valid (out of range, too long, or in the wrong format)');
+    }
     const ctx  = host.switchToHttp();
     const res  = ctx.getResponse<Response>();
     const req  = ctx.getRequest<Request>();

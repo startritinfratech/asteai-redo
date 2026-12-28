@@ -1,11 +1,17 @@
 import { Global, Inject, Injectable, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Signer } from '@aws-sdk/rds-signer';
-import { Pool, PoolClient, PoolConfig } from 'pg';
+import { Pool, PoolClient, PoolConfig, types } from 'pg';
 
 export const DB_POOL = 'DB_POOL';
 
 const logger = new Logger('DatabaseModule');
+
+/**
+ * DATE columns stay 'YYYY-MM-DD' strings. By default pg turns them into a Date at local
+ * midnight, which JSON then writes as the previous day anywhere east of UTC (India).
+ */
+types.setTypeParser(types.builtins.DATE, (value: string) => value);
 
 /**
  * Password source for the pool. With DATABASE_IAM_AUTH=true (the RDS setup in infra/)

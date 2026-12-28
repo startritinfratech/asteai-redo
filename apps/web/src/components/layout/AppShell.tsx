@@ -6,6 +6,7 @@ import { useAuthHydrated, useAuthStore } from '@/store/auth';
 import { LOGIN_PATH } from '@/lib/routes';
 import { hasSessionHint } from '@/lib/tokens';
 import { VoiceAssistant } from '@/features/voice-assistant';
+import { CompanySetup, needsCompany } from './CompanySetup';
 import { Rail } from './Rail';
 import { TopBar } from './TopBar';
 import styles from './AppShell.module.css';
@@ -53,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <TopBar user={user} />
       <div className={styles.shell}>
         <Rail role={user.role} />
-        <main className={styles.main}>{children}</main>
+        <main className={styles.main}>{needsCompany(user, pathname) ? <CompanySetup /> : children}</main>
       </div>
       <VoiceAssistant role={user.role} />
     </div>

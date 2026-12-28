@@ -84,7 +84,7 @@ describe('TalentPassportService.bySlug (GET /passports/:slug)', () => {
     assert.deepEqual(p.overall, { score: 72.5, percentile: 75 });
     assert.equal(p.competencies[0].percentile, 80);
     assert.deepEqual(p.competencies[0].trend.map((t) => t.score), [60, 80], 'trend reads oldest first');
-    assert.equal(p.credentials[0].verifyPath, '/verify/AST-7K3M-9Q2X-HJ4P');
+    assert.equal(p.credentials[0].verifyPath, '/verify/credential/AST-7K3M-9Q2X-HJ4P');
   });
 
   it('hides a private passport from everyone but its holder and admins', async () => {

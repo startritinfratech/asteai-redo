@@ -125,3 +125,25 @@ describe('TenantsService', () => {
     });
   });
 });
+
+describe('TenantsService.createForEmployer', () => {
+  const newcomer = { id: 'emp-9', role: 'Employer', tenantId: null, firstName: 'New', lastName: 'Boss' } as User;
+  const row = { id: 'T-NEW', name: 'Acme', industry: 'Retail', plan: 'Free', credits: 0, seats: 5, domain: null, retention_months: 12, sso_enabled: false };
+
+  it('creates the company and puts the employer on it', async () => {
+    const { pool, sql, params } = fakePool([{ rows: [{ tenant_id: null }] }, { rows: [row] }]);
+    const tenant = await tenantsService(pool).createForEmployer({ name: 'Acme', industry: 'Retail' }, newcomer);
+    assert.equal(tenant.id, 'T-NEW');
+    const at = sql.findIndex((q) => /UPDATE user_accounts SET tenant_id/.test(q));
+    assert.deepEqual(params[at], ['emp-9', 'T-NEW']);
+  });
+
+  it('refuses an account that already has a company', async () => {
+    const { pool, sql } = fakePool([{ rows: [{ tenant_id: 'T1' }] }]);
+    await assert.rejects(
+      tenantsService(pool).createForEmployer({ name: 'Acme', industry: 'Retail' }, employer),
+      (e: HttpException) => e.getStatus() === 409,
+    );
+    assert.ok(!sql.some((q) => /INSERT INTO tenants/.test(q)));
+  });
+});

@@ -7,7 +7,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { assertTenantAccess } from '../../common/utils/access';
-import { AddTeamMemberDto, CreateOutreachDto, CreatePoolDto, TopUpCreditsDto } from './dto/tenant.dto';
+import { AddTeamMemberDto, CreateOutreachDto, CreatePoolDto, CreateTenantDto, TopUpCreditsDto } from './dto/tenant.dto';
 
 /** Every `:id` route is limited to the caller's own tenant; admins may act on any tenant. */
 @ApiTags('tenants')
@@ -20,6 +20,13 @@ export class TenantsController {
   @Get()
   @Roles('Admin')
   findAll() { return this.svc.findAll(); }
+
+  /** A self-registered employer has no company yet, and every hiring feature needs one. */
+  @Post()
+  @Roles('Employer')
+  create(@Body() body: CreateTenantDto, @CurrentUser() user: User) {
+    return this.svc.createForEmployer(body, user);
+  }
 
   @Get(':id')
   @Roles('Admin', 'Employer')

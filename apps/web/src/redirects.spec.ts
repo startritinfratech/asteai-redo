@@ -60,11 +60,22 @@ test('no redirect hides a page that exists here', () => {
 });
 
 test('legacy /verify/:id never captures the new /verify/certificate route', () => {
-  const rule = LEGACY_REDIRECTS.find((r) => r.source.startsWith('/verify/'));
+  const rule = LEGACY_REDIRECTS.find((r) => r.source.startsWith('/verify/:id'));
   assert.ok(rule);
   const pattern = new RegExp(`^${rule.source.match(/\((.*)\)$/)![1]}$`);
   assert.ok(pattern.test('abc-123'));
   assert.ok(!pattern.test('certificate'));
+  assert.ok(!pattern.test('credential'));
+});
+
+test('a signed credential code goes to its own page, before the certificate rule', () => {
+  const at = (prefix: string) => LEGACY_REDIRECTS.findIndex((r) => r.source.startsWith(prefix));
+  assert.ok(at('/verify/:code') >= 0 && at('/verify/:code') < at('/verify/:id'));
+  const rule = LEGACY_REDIRECTS[at('/verify/:code')];
+  assert.equal(rule.destination, '/verify/credential/:code');
+  const pattern = new RegExp(`^${rule.source.match(/\((.*)\)$/)![1]}$`);
+  assert.ok(pattern.test('AST-7K3M-9Q2X-HJ4P'));
+  assert.ok(!pattern.test('abc-123'));
 });
 
 test('specific /hire/jobs paths come before the :id catch-alls', () => {

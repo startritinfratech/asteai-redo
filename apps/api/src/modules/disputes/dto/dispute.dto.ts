@@ -23,7 +23,7 @@ export class CreateDisputeDto {
   @ApiProperty() @IsString() @MaxLength(32) contractId: string;
 
   /** Omit for a dispute about the contract as a whole. */
-  @ApiProperty({ required: false }) @IsOptional() @IsUUID() milestoneId?: string;
+  @ApiProperty({ required: false }) @IsOptional() @IsUUID('loose') milestoneId?: string;
 
   @ApiProperty({ enum: DISPUTE_REASON_CODES })
   @IsIn(DISPUTE_REASON_CODES as readonly string[]) reasonCode: DisputeReasonCode;

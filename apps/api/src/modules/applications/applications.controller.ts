@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { ApplicationsService } from './applications.service';
@@ -23,7 +23,7 @@ export class ApplicationsController {
 
   @Get('candidate/:candidateId')
   @Roles('Candidate', 'Employer', 'Admin')
-  forCandidate(@Param('candidateId') id: string, @CurrentUser() user: User) {
+  forCandidate(@Param('candidateId', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.svc.findForCandidate(id, user);
   }
 
@@ -46,7 +46,7 @@ export class ApplicationsController {
     @Body() body: AdvanceStageDto,
     @CurrentUser() user: User,
   ) {
-    const by = body.by ?? `${user.firstName} ${user.lastName}`.trim();
+    const by = `${user.firstName} ${user.lastName}`.trim();
     return this.svc.advanceStage(id, body.stage, by, user, { expectedStage: body.expectedStage, reason: body.reason });
   }
 

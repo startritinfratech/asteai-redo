@@ -120,7 +120,9 @@ const LEGACY_REDIRECTS = [
   r('/admin/:path*', '/platform/admin'),
 
   // ── Certificates (legacy /verify/:id; never the new /verify/certificate/:id) ─
-  r('/verify/:id((?!certificate$)[^/]+)', '/verify/certificate/:id'),
+  // Signed credential codes were first shared as /verify/<code>.
+  r('/verify/:code(AST-\\w{4}-\\w{4}-\\w{4})', '/verify/credential/:code'),
+  r('/verify/:id((?!certificate$|credential$)[^/]+)', '/verify/certificate/:id'),
   r('/certificate/:id', '/verify/certificate/:id'),
 ];
 

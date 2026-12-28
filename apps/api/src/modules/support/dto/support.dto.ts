@@ -21,5 +21,5 @@ export class AdminTicketsQueryDto {
 
 export class AdminUpdateTicketDto {
   @ApiPropertyOptional({ enum: TICKET_STATUSES }) @IsOptional() @IsIn(TICKET_STATUSES as readonly string[]) status?: TicketStatus;
-  @ApiPropertyOptional() @IsOptional() @IsUUID() assigneeId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID('loose') assigneeId?: string;
 }

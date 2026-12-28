@@ -10,6 +10,7 @@ import { verifyCheckoutSignature, verifyWebhookSignature } from '../payments/sig
 import {
   MAX_PACK_DISCOUNT, type CreditPack, type SubscriptionCheckout, type TopupCheckout, type TopupVerifyResult,
 } from './credits.contracts';
+import { MIN_CHARGE_MINOR } from '../promotions/pricing';
 import { PromotionsService } from '../promotions/promotions.service';
 import { CreditsService } from './credits.service';
 import { BILLING_CONFIG, BILLING_PROVIDER, type BillingConfig, type BillingProvider } from './razorpay-billing';
@@ -20,8 +21,10 @@ export type WebhookOutcome = 'processed' | 'duplicate' | 'ignored' | 'refused';
 const SUBSCRIPTION_TOTAL_COUNT = 120;
 
 interface RazorpayEntity<T> { entity?: T }
+const UUID_RE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
 interface PaymentEntity { id?: string; order_id?: string; amount?: number; status?: string; notes?: Record<string, unknown> | unknown[] }
-interface SubscriptionEntity { id?: string; plan_id?: string; status?: string; current_end?: number | null }
+interface SubscriptionEntity { id?: string; plan_id?: string; status?: string; current_end?: number | null; notes?: Record<string, unknown> | unknown[] }
 interface WebhookBody {
   event?: string;
   payload?: {
@@ -159,6 +162,11 @@ export class BillingService {
       priceMinor = offer.finalMinor;
       applied = { couponCode: null, offerId: offer.offer.id, discountMinor: offer.discountMinor };
     }
+    // The provider refuses an order for nothing, so a 100% discount still costs its minimum.
+    if (priceMinor < MIN_CHARGE_MINOR) {
+      priceMinor = Math.min(listMinor, MIN_CHARGE_MINOR);
+      applied.discountMinor = listMinor - priceMinor;
+    }
     return { priceMinor, applied };
   }
 
@@ -277,15 +285,35 @@ export class BillingService {
     }
   }
 
+  /**
+   * The account a subscription belongs to: the wallet that has it, else the user_id we put in
+   * its notes. The second covers someone who opened checkout twice and paid the first one,
+   * which the later checkout had replaced on the wallet.
+   */
+  private async adoptSubscription(sub: SubscriptionEntity): Promise<void> {
+    const userId = (sub.notes as { user_id?: unknown } | null | undefined)?.user_id;
+    if (typeof userId !== 'string' || !UUID_RE.test(userId)) return;
+    await this.db.query(
+      `UPDATE wallets SET razorpay_subscription_id = $2, updated_at = NOW()
+        WHERE user_id = $1 AND razorpay_subscription_id IS DISTINCT FROM $2
+          AND NOT (subscription_tier <> 'free' AND subscription_status = 'active')`,
+      [userId, sub.id],
+    );
+  }
+
   /** A monthly Pro payment: tier pro, and that month's credits, expiring with the period. */
   private async subscriptionCharged(sub: SubscriptionEntity, payment: PaymentEntity): Promise<WebhookOutcome> {
+    await this.adoptSubscription(sub);
     const { rows } = await this.db.query<{ user_id: string; price_minor: number | null; monthly_credits: number }>(
       `SELECT w.user_id, p.price_minor, p.monthly_credits
          FROM wallets w CROSS JOIN plans p
         WHERE w.razorpay_subscription_id = $1 AND p.id = 'pro'`,
       [sub.id],
     );
-    if (!rows.length) return 'ignored';
+    if (!rows.length) {
+      this.logger.error(`Subscription ${sub.id} was charged (payment ${payment.id}) but matches no wallet; refund or apply it by hand`);
+      return 'ignored';
+    }
     const { user_id: userId, price_minor: price, monthly_credits: credits } = rows[0];
     if (Number(payment.amount) !== Number(price)) {
       this.logger.error(`Subscription ${sub.id} charged ${payment.amount}, expected ${price}`);

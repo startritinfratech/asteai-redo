@@ -853,6 +853,16 @@ export class ContractsService implements OnModuleInit {
         `UPDATE escrow_payments SET status = 'failed', updated_at = NOW() WHERE contract_id = $1 AND status = 'pending'`,
         [id],
       );
+      if (contract.status === 'disputed') {
+        // Nothing is left to decide: the escrow still held goes back to the buyer (refund_due).
+        await client.query(
+          `UPDATE disputes
+              SET status = 'resolved', resolution = 'no_action', resolved_by = $2, resolved_at = NOW(), updated_at = NOW(),
+                  resolution_note = $3
+            WHERE contract_id = $1 AND status IN ('open', 'awaiting_response', 'under_review')`,
+          [id, user.id, `Contract cancelled: ${reason.trim()}`],
+        );
+      }
       const cancelled = rows[0];
       const notices: Notice[] = [contract.buyer_id, contract.expert_id]
         .filter((userId) => userId !== user.id)

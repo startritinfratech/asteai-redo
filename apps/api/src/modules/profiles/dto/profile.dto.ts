@@ -133,7 +133,7 @@ export class SetExpertStatusDto {
 }
 
 export class CreateReviewDto {
-  @ApiProperty() @IsUUID() revieweeId: string;
+  @ApiProperty() @IsUUID('loose') revieweeId: string;
   @ApiProperty() @IsString() @Length(1, 32) projectId: string;
   @ApiProperty({ minimum: 1, maximum: 5 }) @IsInt() @Min(1) @Max(5) rating: number;
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(L.reviewComment) comment?: string;

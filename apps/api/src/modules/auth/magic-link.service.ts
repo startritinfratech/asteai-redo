@@ -1,11 +1,12 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Pool } from 'pg';
-import { DB_POOL } from '../../database/database.module';
+import { DB_POOL, withTransaction } from '../../database/database.module';
 import { EmailService } from '../email/email.service';
 import { mapUserRow, USER_COLUMNS, UserRow } from '../users/user.mapper';
 import { ACCOUNT_ACTIVE_SQL, BlockColumns, isBlocked } from './account-status';
 import { SessionMeta } from './auth.service';
 import { consumeEmailToken, issueEmailToken, MAGIC_LINK_TTL_MS } from './email-tokens';
+import { resetUnverifiedAccess } from './unverified-account';
 import { TwoFactorService } from './two-factor.service';
 
 /**
@@ -41,13 +42,16 @@ export class MagicLinkService {
   async verify(token: string, meta: SessionMeta) {
     const userId = await consumeEmailToken(this.db, token, 'magic_link');
     if (!userId) throw new UnauthorizedException('This sign-in link is invalid or has expired');
-    const { rows } = await this.db.query<UserRow & BlockColumns>(
-      `UPDATE user_accounts SET email_verified = TRUE, updated_at = NOW()
-        WHERE id = $1 AND ${ACCOUNT_ACTIVE_SQL}
-        RETURNING ${USER_COLUMNS}, is_banned, is_suspended, suspended_until`,
-      [userId],
-    );
-    const row = rows[0];
+    const row = await withTransaction(this.db, async (client) => {
+      await resetUnverifiedAccess(client, userId);
+      const { rows } = await client.query<UserRow & BlockColumns>(
+        `UPDATE user_accounts SET email_verified = TRUE, updated_at = NOW()
+          WHERE id = $1 AND ${ACCOUNT_ACTIVE_SQL}
+          RETURNING ${USER_COLUMNS}, is_banned, is_suspended, suspended_until`,
+        [userId],
+      );
+      return rows[0];
+    });
     if (!row || isBlocked(row)) throw new UnauthorizedException('This account cannot sign in');
     return this.twoFactor.startLogin(mapUserRow(row), meta);
   }
