@@ -115,7 +115,9 @@ Browsers use HttpOnly cookies; no token is ever readable from JavaScript.
 2. Protected requests send the cookies (`credentials: 'include'`). `Authorization: Bearer` is still accepted for server-to-server and test clients.
 3. On 401, the web client calls `POST /api/v1/auth/refresh` once (single-flight), which rotates the refresh token.
 4. `POST /api/v1/auth/logout` revokes the session and clears all three cookies.
-5. OAuth: `GET /auth/oauth/:provider` (`google` | `github`) → provider → `GET /auth/oauth/:provider/callback`. Uses PKCE + signed `state`, links by verified email (`user_oauth_identities`), then sets the same cookies and redirects to `WEB_APP_URL`.
+5. The website checks `GET /api/v1/auth/oauth` and offers GitHub only when the API has both GitHub credentials. Sign-in starts at `GET /api/v1/auth/oauth/github`. The callback at `GET /api/v1/auth/oauth/github/callback` validates `state` against a signed cookie, links the verified email via `user_oauth_identities`, then redirects to the web app with a session or a 2FA challenge.
+
+The website verifies a six-digit email code during registration. Existing users who signed up without a password can set their first password at `/auth/forgot` using the email address already on their account.
 
 Cookie flags: `Secure` unless `COOKIE_SECURE=false` (local HTTP only), `SameSite=Lax`, optional `COOKIE_DOMAIN` for a shared parent domain.
 
@@ -254,7 +256,7 @@ Migrations: `packages/db/migrations/001–028`, applied in filename order by `pa
 |-----------|------|
 | 001–014 | Core schema, interviews, assessments, email outbox, messaging, profiles, contracts, payments, invoices/payouts, disputes, gigs |
 | 015–020 | Marketing forms, plans + `credit_costs` + `platform_settings`, email OTPs, public job board, products, support |
-| 021 | `user_oauth_identities` (Google/GitHub sign-in) |
+| 021 | `user_oauth_identities` (linked OAuth accounts) |
 | 022–023 | `wallets`, `credit_transactions` (FIFO credit ledger), credit pack discounts |
 | 024 | Career Studio: `talent_passports`, `credentials`, `code_challenges`, `challenge_submissions`, `interview_sessions`, `competency_*` |
 | 025 | `resume_uploads` |
@@ -355,7 +357,7 @@ mkdir apps/api/src/modules/<name>
 | Database (required) | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD` or `DATABASE_IAM_AUTH=true` + `AWS_REGION`, `DATABASE_SSL`, `DATABASE_SSL_REJECT_UNAUTHORIZED`, `DATABASE_MAX_POOL`, `DATABASE_IDLE_TIMEOUT_MS` |
 | Migrations | `migrate.mjs` (run first by `bun run start`) uses the database settings above, or `DATABASE_URL` if set. `DATABASE_MIGRATION_USER` / `DATABASE_MIGRATION_PASSWORD` let it connect as the master user while the app keeps its DML-only user. |
 | Auth (required) | `JWT_SECRET` (64+ chars), `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`, `COOKIE_SECURE`, `COOKIE_DOMAIN`, `TOTP_ENCRYPTION_KEY`, `TRUST_PROXY`, `CORS_ORIGINS` |
-| OAuth | `OAUTH_CALLBACK_BASE_URL`, `WEB_APP_URL`, `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` |
+| GitHub OAuth (optional) | `OAUTH_CALLBACK_BASE_URL`, `WEB_APP_URL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
 | Payments & credits | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_CREDITS_WEBHOOK_SECRET`, `RAZORPAY_PRO_PLAN_ID` |
 | AI | `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `INTERVIEW_MODEL`, `RESUME_MODEL`, `JOB_CREATOR_MODEL`, `AI_SERVICE_URL`, `AI_SERVICE_PUBLIC_URL`, `AI_SERVICE_API_KEY`, `AI_JWT_SECRET`, `AI_TOKEN_TTL_SECONDS`, `ASTEAI_RESULTS_KEY` |
 | Credentials | `CREDENTIAL_SIGNING_KEY` (Ed25519), `CREDENTIAL_RETIRED_PUBLIC_KEYS`, `PUBLIC_WEB_URL`, `CERTIFICATE_ASSET_DIR` |

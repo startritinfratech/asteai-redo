@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isProtectedPath, sessionRedirect } from './sessionGate';
-import { oauthStartUrl } from '../app/auth/_components/oauth';
+import { githubStartUrl } from '../app/auth/_components/oauth';
 
 describe('sessionRedirect (middleware)', () => {
   test('sends signed-out visitors of /platform to sign-in, keeping where they were going', () => {
@@ -18,11 +18,11 @@ describe('sessionRedirect (middleware)', () => {
   });
 });
 
-describe('oauthStartUrl', () => {
+describe('githubStartUrl', () => {
   test('points at the API start endpoint with next and role', () => {
-    assert.equal(oauthStartUrl('google'), '/api/v1/auth/oauth/google');
+    assert.equal(githubStartUrl(), '/api/v1/auth/oauth/github');
     assert.equal(
-      oauthStartUrl('github', { next: '/platform/wallet', role: 'Freelancer' }),
+      githubStartUrl({ next: '/platform/wallet', role: 'Freelancer' }),
       '/api/v1/auth/oauth/github?next=%2Fplatform%2Fwallet&role=Freelancer',
     );
   });

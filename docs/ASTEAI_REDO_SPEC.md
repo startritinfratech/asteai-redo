@@ -83,15 +83,15 @@ Legend: **Live** = observed on production. **Redo** = status in this repo: ✅ e
 
 | Live Route | Redo Route | Purpose | Redo |
 |---|---|---|---|
-| `/login` | `/auth/login` | Email+password, remember me, Turnstile, Google, GitHub, forgot link | 🟡 (no OAuth/Turnstile) |
-| `/register` | `/auth/register` | 2-step: email → **OTP** (6 digits) → name/password; Google/GitHub | 🟡 (no OTP-first) |
+| `/login` | `/auth/login` | Email and password, password reset, optional GitHub sign-in | ✅ |
+| `/register` | `/auth/register` | Email → six-digit code → name, password and role, or optional GitHub sign-up | ✅ |
 | `/hire/company-auth`, `/hire/register`, `/hire/login` | `/auth/register?role=Employer` | Employer signup ("Hire Smarter") | ❌ |
 | `/hire/candidate-auth` | `/auth/register?role=Candidate` | Candidate signup | ❌ |
 | `/forgot-password` | `/auth/forgot` | Email reset link | ✅ |
 | `/reset-password` | `/auth/reset` | Token + new password | ✅ |
 | `/verify-otp` | `/auth/verify-email` | OTP entry | ✅ |
 | `/verify-2fa` | `/auth/2fa` | TOTP step-up | ✅ |
-| `/auth/callback` | `/auth/callback` | OAuth return | ❌ |
+| `/auth/callback` | `/api/v1/auth/oauth/github/callback` | API handles the GitHub return and redirects to the sign-in page | ✅ |
 | `/hire/invite-accept` | `/auth/invite` | Team invite accept | ❌ |
 
 ### 1c. Authenticated app (live → redo `/platform/*`)
@@ -170,10 +170,10 @@ www.asteai.com/* → https://asteai.com/* (host rule in Next; also set at the CD
 
 ### F3. Auth (register / login / OTP / OAuth / 2FA)
 - **Register flow (live):** choose role (via entry point: company-auth→employer, candidate-auth→candidate) → email + Turnstile → `POST /auth/email/send-otp` → 6-digit OTP → `POST /auth/email/verify-otp` → first/last name, password, confirm → account created + tokens → redirect `returnTo` or role home.
-- **Login:** email, password, remember-me, Turnstile → `POST /auth/login` → if 2FA enabled → `/auth/2fa` (TOTP) → home. OAuth: Google (button + One Tap), GitHub → `/auth/callback` → session exchange.
+- **Login** uses email and password at `POST /auth/login` or optional GitHub OAuth. Both flows require `POST /auth/login/2fa` when 2FA is enabled. Users without a password can set one via `/auth/forgot` with their existing account email.
 - **Password rules (live UI):** live checklist; submit disabled until all met + passwords match. Spec: ≥10 chars, upper, lower, digit, symbol, not in breached list (k-anon HIBP optional).
 - **Edge:** OTP expiry 10 min, 5 attempts then lock 15 min, resend cooldown 60 s; existing email on register → "log in instead" (no enumeration in message timing); deactivated account → `/auth/reactivate`; Turnstile fail → reset widget.
-- **Redo state:** has register/login/refresh/logout, forgot/reset, verify-email, 2FA, sessions. **Missing:** OTP-first register, Google/GitHub OAuth, Turnstile, role switch (`/auth/switch-role`), admin invite accept, reactivate.
+- **Redo state** includes OTP-first registration, email and password sign-in, optional GitHub OAuth, refresh/logout, forgot/reset, verify-email, 2FA and sessions. Remaining work includes Turnstile on login, role switch (`/auth/switch-role`), admin invite accept and reactivation.
 - **Redo upgrades:** httpOnly `Secure; SameSite=Lax` refresh cookie (no tokens in localStorage), access token in memory; one auth page component with `role` query param instead of 4 clones; `autocomplete="one-time-code"` + paste-to-fill OTP.
 
 ### F4. Public job board → apply
@@ -344,9 +344,9 @@ Conventions (redo, keep): prefix `/api/v1`; envelope `{ data, meta? }` / `{ erro
 | POST | `/auth/email/verify-otp` | `{email, otp}` | `{otpTicket}` (10 min) | Public · 5 attempts |
 | POST | `/auth/register` (change) | `{otpTicket, firstName, lastName, password, role, tenantName?(Employer)}` | `{accessToken, user}` + refresh cookie | Public |
 | POST | `/auth/login` (change) | `{email, password, remember, turnstileToken}` | `{accessToken,user}` \| `{twoFactorRequired, challengeId}` | Public · 10/min |
-| GET | `/auth/oauth/:provider/start` | `?role&next` | 302 to Google/GitHub (PKCE, state) | Public |
-| GET | `/auth/oauth/:provider/callback` | `code,state` | 302 → `/auth/callback#ok` + cookie | Public |
-| POST | `/auth/google/one-tap` | `{credential}` | `{accessToken,user}` | Public |
+| GET | `/auth/oauth` | — | `{providers: ['github']}` when both credentials are set, otherwise `{providers: []}` | Public |
+| GET | `/auth/oauth/github` | `?role&next` | 302 to GitHub with a signed state cookie | Public |
+| GET | `/auth/oauth/github/callback` | `code,state` | 302 to `/auth/login` with session cookies or a 2FA challenge | Public |
 | POST | `/auth/switch-role` | `{role}` | `{accessToken,user}` | Auth |
 | POST | `/auth/invites/accept` | `{token, password?}` | `{accessToken,user}` | Public |
 | POST | `/auth/reactivate` | `{email}` | `{sent}` | Public · 3/min |
@@ -419,14 +419,14 @@ llm_usage(id, user_id, feature, model, input_tokens int, output_tokens int, cost
 |---|---|
 | Payments | Razorpay Orders + Subscriptions + webhooks (HMAC verify, idempotent on event id); PayPal (employer plans) — optional Phase 4; INR primary, multi-currency display via `/currency/rates` |
 | Email | Email outbox (migration 005) + worker → SES (or existing provider); templates: OTP, verify, reset, lead-ack, contact-ack, newsletter confirm, invite, application status, assessment invite (48 h deadline), payout, invoice. All with `List-Unsubscribe` header |
-| Auth providers | Google OAuth2 (+ One Tap), GitHub OAuth; PKCE + `state`; link by verified email |
+| Auth providers | Email and password, optional GitHub OAuth with signed state cookie and verified email linking |
 | Bot protection | Cloudflare Turnstile server-verify (`siteverify`) on: send-otp, login, register, leads, contact, newsletter, careers; honeypot `website`; temp-mail domain blocklist |
 | AI | `deeptech_ai` FastAPI (`AI_BASE_URL`): IRT scoring, mock/frontline interviews (voice + WebSocket), translation, semantic search, Judge0 code runner; inbound results via `x-ai-results-key` header (existing guard); log tokens → `llm_usage` |
 | Realtime | socket.io (chats, notifications) — WS origin must be in CSP `connect-src` |
 | Storage | S3 presigned PUT (resumes, product files, avatars); private bucket; product downloads via signed GET (5 min) |
 | Analytics | PostHog (EU/US host via env), New Relic browser, Sentry — all **consent-gated**; server events: `lead_submitted`, `signup_completed`, `checkout_started`, `purchase_completed`, `application_submitted` |
 | CORS | allow-list `https://asteai.com`, `https://www.asteai.com` (until redirect), preview domains via env; `credentials: true`; methods GET/POST/PUT/PATCH/DELETE |
-| CSP (web, via Next middleware w/ nonce) | `default-src 'self'; script-src 'self' 'nonce-…' https://challenges.cloudflare.com https://checkout.razorpay.com https://accounts.google.com/gsi/client; connect-src 'self' https://api.asteai.com wss://api.asteai.com https://*.posthog.com https://bam.nr-data.net https://*.ingest.sentry.io https://lumberjack.razorpay.com; frame-src https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com https://accounts.google.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'` — no `unsafe-eval`, remove localhost ws entries present in live backend CSP |
+| CSP (web, via Next middleware w/ nonce) | `default-src 'self'; script-src 'self' 'nonce-…' https://challenges.cloudflare.com https://checkout.razorpay.com; connect-src 'self' https://api.asteai.com wss://api.asteai.com https://*.posthog.com https://bam.nr-data.net https://*.ingest.sentry.io https://lumberjack.razorpay.com; frame-src https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'` — no `unsafe-eval`, remove localhost ws entries present in live backend CSP |
 | Other headers | HSTS `max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options nosniff`, `Referrer-Policy strict-origin-when-cross-origin`, `Permissions-Policy camera=(self), microphone=(self), geolocation=()` (mic/cam needed for interviews) |
 | Cookies | refresh: `__Host-rt; HttpOnly; Secure; SameSite=Lax; Path=/`; consent: `asteai_consent` (1 y, not HttpOnly); CSRF: double-submit token on cookie-auth mutations |
 | Rate limits | Global 100/min/IP; public forms 5/min/IP; auth per table above; AI 20/min/user; webhooks exempt (signature-verified) |
@@ -471,7 +471,7 @@ Done:
 - [x] Workspace: `/platform/support` (all roles; `?ticket=` from the reply email), `/platform/support-queue`, `/platform/products` (seller lifecycle), `/platform/product-approvals`, `/platform/leads`; nav entries added.
 
 Still to do (part 2):
-- [ ] F3 rest: Google/GitHub OAuth + `/auth/callback` (needs OAuth client IDs), invite accept, refresh token → httpOnly cookie (cross-cutting; touches every API call).
+- [ ] F3 remaining work includes invite acceptance.
 - [ ] F4 rest: resume upload (S3 presigned) + AI autofill on apply.
 - [ ] F5 rest: Razorpay subscription checkout, coupons, manage plan (needs Razorpay plan IDs; employer price list to confirm).
 - [ ] F9 certificate share page with OG image; F10 `CreditCostConfirm` for AI search/chat; public `/marketplace` listing (make `GET /projects/open` public); `/products/[slug]` detail + purchase.

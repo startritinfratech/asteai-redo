@@ -72,6 +72,7 @@ function refreshSession(): Promise<boolean> {
  * change, /auth/verify-email/send) refresh on 401 like any other request.
  */
 const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/oauth',
   '/auth/login',
   '/auth/login/2fa',
   '/auth/register',

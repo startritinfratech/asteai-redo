@@ -1,9 +1,8 @@
 /**
- * Google and GitHub OAuth 2.0 (authorization code flow), over plain fetch.
- * Each provider turns an access token into the one profile shape OAuthService needs.
+ * GitHub OAuth 2.0 (authorization code flow), over plain fetch.
  * Only a provider-verified email is accepted, since it is what links to an existing account.
  */
-export const OAUTH_PROVIDERS = ['google', 'github'] as const;
+export const OAUTH_PROVIDERS = ['github'] as const;
 export type OAuthProviderName = (typeof OAUTH_PROVIDERS)[number];
 
 export const isOAuthProvider = (v: string): v is OAuthProviderName =>
@@ -22,8 +21,6 @@ export interface OAuthProviderSpec {
   authorizeUrl: string;
   tokenUrl: string;
   scope: string;
-  /** Google supports PKCE; GitHub is sent the client secret only. */
-  pkce: boolean;
   fetchProfile(accessToken: string, http: typeof fetch): Promise<OAuthProfile>;
 }
 
@@ -45,32 +42,10 @@ function splitName(full: string | null | undefined, fallback: string): [string, 
 }
 
 export const PROVIDER_SPECS: Record<OAuthProviderName, OAuthProviderSpec> = {
-  google: {
-    authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
-    tokenUrl: 'https://oauth2.googleapis.com/token',
-    scope: 'openid email profile',
-    pkce: true,
-    async fetchProfile(accessToken, http) {
-      const p = await getJson<{
-        sub: string; email?: string; email_verified?: boolean; given_name?: string; family_name?: string;
-        name?: string; picture?: string;
-      }>(http, 'https://openidconnect.googleapis.com/v1/userinfo', accessToken);
-      const [first, last] = splitName(p.name, 'Google user');
-      return {
-        providerUserId: String(p.sub),
-        email: (p.email ?? '').toLowerCase(),
-        emailVerified: p.email_verified === true,
-        firstName: p.given_name || first,
-        lastName: p.family_name ?? last,
-        avatarUrl: p.picture ?? null,
-      };
-    },
-  },
   github: {
     authorizeUrl: 'https://github.com/login/oauth/authorize',
     tokenUrl: 'https://github.com/login/oauth/access_token',
     scope: 'read:user user:email',
-    pkce: false,
     async fetchProfile(accessToken, http) {
       const u = await getJson<{ id: number; login: string; name: string | null; avatar_url?: string }>(
         http, 'https://api.github.com/user', accessToken,

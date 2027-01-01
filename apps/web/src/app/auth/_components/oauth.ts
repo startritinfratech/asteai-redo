@@ -1,24 +1,13 @@
 /** Provider sign-in links and messages (plain module, so specs can import it without CSS). */
 import { API_BASE } from '@/lib/api';
 
-export const OAUTH_PROVIDERS = [
-  { id: 'google', label: 'Continue with Google' },
-  { id: 'github', label: 'Continue with GitHub' },
-] as const;
-
-export type OAuthProviderId = (typeof OAUTH_PROVIDERS)[number]['id'];
-
-/**
- * The API endpoint that starts a provider sign-in. It is a full-page navigation (not
- * fetch): the API answers with a redirect to Google / GitHub and, on the way back, sets
- * the HttpOnly session cookies and lands on /auth/login?oauth=success.
- */
-export function oauthStartUrl(provider: OAuthProviderId, opts: { next?: string | null; role?: string | null } = {}): string {
+/** Navigate to the API so it can set the state cookie and redirect to GitHub. */
+export function githubStartUrl(opts: { next?: string | null; role?: string | null } = {}): string {
   const q = new URLSearchParams();
   if (opts.next) q.set('next', opts.next);
   if (opts.role) q.set('role', opts.role);
   const qs = q.toString();
-  return `${API_BASE}/auth/oauth/${provider}${qs ? `?${qs}` : ''}`;
+  return `${API_BASE}/auth/oauth/github${qs ? `?${qs}` : ''}`;
 }
 
 /** Messages for `?oauth_error=` from the API's OAuth callback. */

@@ -5,7 +5,7 @@
  * parent gets the verified address and a short-lived ticket for POST /auth/register.
  */
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { LOGIN_PATH } from '@/lib/routes';
 import { OtpInput } from '@/components/ui';
@@ -15,8 +15,9 @@ import { publicFormsApi } from '@/features/public-forms/api';
 import { EMAIL_RE, Spinner, authErrorMessage } from '../_components/shared';
 import styles from '../auth.module.css';
 
-export function EmailCodeStep({ initialEmail, onVerified }: {
+export function EmailCodeStep({ initialEmail, alternative, onVerified }: {
   initialEmail: string;
+  alternative?: ReactNode;
   onVerified: (email: string, ticket: string, ticketExpiresIn: number) => void;
 }) {
   const id = useId();
@@ -119,6 +120,7 @@ export function EmailCodeStep({ initialEmail, onVerified }: {
             {pending && <Spinner />}
             {pending ? 'Sending code…' : 'Email me a code'}
           </button>
+          {alternative}
         </>
       ) : (
         <>
@@ -131,11 +133,11 @@ export function EmailCodeStep({ initialEmail, onVerified }: {
             {pending ? 'Checking…' : 'Verify email'}
           </button>
           <p className={styles.switch}>
-            <button type="button" className={styles.reveal} style={{ position: 'static' }} onClick={() => void send()} disabled={resendIn > 0 || pending}>
+            <button type="button" className={styles.reveal} onClick={() => void send()} disabled={resendIn > 0 || pending}>
               {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
             </button>
             {' · '}
-            <button type="button" className={styles.reveal} style={{ position: 'static' }} onClick={() => { setStage('email'); setError(''); }}>
+            <button type="button" className={styles.reveal} onClick={() => { setStage('email'); setError(''); }}>
               Use a different email
             </button>
           </p>

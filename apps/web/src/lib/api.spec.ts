@@ -5,7 +5,7 @@ import { api, ApiError, refreshesOn401 } from './api';
 describe('refreshesOn401', () => {
   test('never refreshes for the public auth endpoints', () => {
     for (const path of [
-      '/auth/login', '/auth/login/2fa', '/auth/register', '/auth/refresh', '/auth/logout',
+      '/auth/login', '/auth/login/2fa', '/auth/register', '/auth/refresh', '/auth/logout', '/auth/oauth',
       '/auth/password/forgot', '/auth/password/reset', '/auth/verify-email',
     ]) {
       assert.equal(refreshesOn401(path), false, path);

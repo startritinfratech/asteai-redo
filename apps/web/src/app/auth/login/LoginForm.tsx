@@ -8,7 +8,8 @@ import { ROLE_HOME, safeNext } from '@/lib/routes';
 import { useAuthHydrated, useAuthStore } from '@/store/auth';
 import { isTwoFactorChallenge } from '@/features/account/api';
 import { EMAIL_RE, PasswordInput, Spinner, authErrorMessage } from '../_components/shared';
-import { OAUTH_ERRORS, OAuthButtons } from '../_components/OAuthButtons';
+import { GitHubSignIn } from '../_components/GitHubSignIn';
+import { OAUTH_ERRORS } from '../_components/oauth';
 import { TwoFactorStep } from '../2fa/TwoFactorStep';
 import step from '../2fa/step.module.css';
 import styles from '../auth.module.css';
@@ -64,7 +65,7 @@ export function LoginForm() {
   const emailRef = useRef<HTMLInputElement>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
 
-  // Back from Google / GitHub: signed in (cookies set), a 2FA challenge in the URL
+  // Back from GitHub: signed in (cookies set), a 2FA challenge in the URL
   // fragment (never sent to a server), or an error code.
   useEffect(() => {
     const hash = new URLSearchParams(window.location.hash.slice(1));
@@ -144,7 +145,7 @@ export function LoginForm() {
     <div className={styles.card}>
       <div>
         <h1 className={styles.title}>Sign in</h1>
-        <p className={styles.subtitle}>Welcome back. Sign in to continue to your workspace.</p>
+        <p className={styles.subtitle}>Use your AsteAI email and password.</p>
       </div>
 
       {hydrated && user && (
@@ -154,40 +155,13 @@ export function LoginForm() {
         </p>
       )}
 
-      {demo && (
-        <div className={styles.demo}>
-          <span className={styles.demoLabel} id={`${id}-demo`}>Demo accounts · password {demo.password}</span>
-          <div className={styles.demoPills} role="group" aria-labelledby={`${id}-demo`}>
-            {demo.accounts.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                className={styles.demoPill}
-                aria-pressed={email === acc.email}
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword(demo.password);
-
-                  setErrors({});
-                  setFormError('');
-                }}
-              >
-                {acc.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <OAuthButtons next={next} divider="or sign in with email" />
-
-      <form className={styles.form} onSubmit={onSubmit} noValidate>
+      <form method="post" className={styles.form} onSubmit={onSubmit} noValidate>
         {formError && (
           <div id={`${id}-form-error`} ref={formErrorRef} className={styles.alert} role="alert" tabIndex={-1}>
             {formError}
             {badCredentials && (
               <>
-                {' '}New here? <Link href="/auth/register">Create an account</Link>.
+                {' '}Never set a password? <Link href="/auth/forgot">Set one by email</Link>.
               </>
             )}
           </div>
@@ -242,12 +216,38 @@ export function LoginForm() {
         </button>
       </form>
 
+      <GitHubSignIn next={next} />
+
       <p className={styles.switch}>
         <Link href="/auth/magic-link">Email me a sign-in link instead</Link>
       </p>
       <p className={styles.switch}>
         New to AsteAI? <Link href="/auth/register">Create an account</Link>
       </p>
+
+      {demo && (
+        <div className={styles.demo}>
+          <span className={styles.demoLabel} id={`${id}-demo`}>Demo accounts · password {demo.password}</span>
+          <div className={styles.demoPills} role="group" aria-labelledby={`${id}-demo`}>
+            {demo.accounts.map((acc) => (
+              <button
+                key={acc.email}
+                type="button"
+                className={styles.demoPill}
+                aria-pressed={email === acc.email}
+                onClick={() => {
+                  setEmail(acc.email);
+                  setPassword(demo.password);
+                  setErrors({});
+                  setFormError('');
+                }}
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

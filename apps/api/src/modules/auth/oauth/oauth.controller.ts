@@ -9,10 +9,10 @@ import { isOAuthProvider, type OAuthProviderName } from './oauth-providers';
 import { OAUTH_STATE_COOKIE, OAUTH_STATE_TTL_S, OAuthService } from './oauth.service';
 
 /**
- * Browser redirects only (no JSON):
- *   GET /auth/oauth/:provider?next=/path&role=Freelancer   → 302 to Google / GitHub
+ *   GET /auth/oauth   → configured provider names (JSON)
+ *   GET /auth/oauth/github?next=/path&role=Freelancer   → 302 to GitHub
  *     (role only applies when the sign-in creates a new account)
- *   GET /auth/oauth/:provider/callback     → session cookies set, 302 to the web app:
+ *   GET /auth/oauth/github/callback     → session cookies set, 302 to the web app:
  *     signed in        {WEB}/auth/login?oauth=success&next=/path
  *     2FA required     {WEB}/auth/login?next=/path#challenge=…   (fragment: never sent to a server)
  *     failed           {WEB}/auth/login?oauth_error=<code>
@@ -41,9 +41,15 @@ export class OAuthController {
     };
   }
 
+  @Get()
+  @ApiOperation({ summary: 'List enabled sign-in providers' })
+  providers() {
+    return { providers: this.oauth.enabledProviders() };
+  }
+
   @Get(':provider')
   @Throttle({ short: { ttl: 60_000, limit: 20 } })
-  @ApiOperation({ summary: 'Start Google / GitHub sign-in (302 to the provider)' })
+  @ApiOperation({ summary: 'Start GitHub sign-in (302 to GitHub)' })
   start(
     @Param('provider') name: string,
     @Query('next') next: string | undefined,
