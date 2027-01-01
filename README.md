@@ -31,7 +31,7 @@ cd apps/web && bun run test:a11y   # Playwright + axe: 5 public pages × light/d
 
 ## What's in it
 
-- **Auth:** HttpOnly cookie sessions, Google/GitHub OAuth, OTP sign-up, 2FA.
+- **Auth:** Email and password sign-in, email verification codes at sign-up, optional GitHub OAuth and 2FA, HttpOnly session cookies.
 - **Credits & wallet:** FIFO credit ledger, Razorpay packs and Pro plan, metered AI endpoints with automatic refunds.
 - **Career Studio:** résumé upload + AI autofill, code challenges (Judge0), AI interview studio, signed credentials, public `/passport/[slug]`.
 - **Hire (ATS):** AI job creator, requisition approvals, pipeline, Talent CRM pools, bulk outreach, hiring KPIs.

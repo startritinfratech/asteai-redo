@@ -11,7 +11,7 @@ import { useAuthHydrated, useAuthStore } from '@/store/auth';
 import { EMAIL_RE, PasswordInput, Spinner, authErrorMessage } from '../_components/shared';
 import styles from '../auth.module.css';
 import { EmailCodeStep } from './EmailCodeStep';
-import { OAuthButtons } from '../_components/OAuthButtons';
+import { GitHubSignIn } from '../_components/GitHubSignIn';
 
 /** The roles the API lets people self-register as (RegisterDto). Admin is never offered. */
 const ROLES = [
@@ -123,7 +123,9 @@ export function RegisterForm() {
     <div className={clsx(styles.card, styles.cardWide)}>
       <div>
         <h1 className={styles.title}>Create your account</h1>
-        <p className={styles.subtitle}>Hire, get certified, or deliver expert work — all in one place.</p>
+        <p className={styles.subtitle}>
+          {ticket ? 'Choose a password and tell us how you’ll use AsteAI.' : 'Verify your email, then choose a password.'}
+        </p>
       </div>
 
       {hydrated && user && (
@@ -132,18 +134,10 @@ export function RegisterForm() {
         </p>
       )}
 
-      {!ticket && (
-        <OAuthButtons
-          next={next}
-          role={role || null}
-          divider="or sign up with email"
-          note={<>By continuing with Google or GitHub you agree to the <Link href="/legal/terms">Terms</Link> and <Link href="/legal/privacy">Privacy Policy</Link>.</>}
-        />
-      )}
-
       {!ticket ? (
         <EmailCodeStep
           initialEmail={email}
+          alternative={<GitHubSignIn next={next} role={role || null} signup />}
           onVerified={(addr, value, expiresIn) => {
             setEmail(addr);
             setTicket({ value, expiresAt: Date.now() + expiresIn * 1000 });
@@ -151,7 +145,7 @@ export function RegisterForm() {
           }}
         />
       ) : (
-      <form className={styles.form} onSubmit={onSubmit} noValidate>
+      <form method="post" className={styles.form} onSubmit={onSubmit} noValidate>
         {formError && (
           <div ref={formErrorRef} className={styles.alert} role="alert" tabIndex={-1}>
             {formError}
@@ -210,7 +204,7 @@ export function RegisterForm() {
           />
           <p id={`${fid('email')}-verified`} className={styles.hint}>
             ✓ Verified.{' '}
-            <button type="button" className={styles.reveal} style={{ position: 'static' }} onClick={() => setTicket(null)}>
+            <button type="button" className={styles.reveal} onClick={() => setTicket(null)}>
               Change email
             </button>
           </p>

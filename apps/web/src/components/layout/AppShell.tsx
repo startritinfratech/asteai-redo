@@ -16,7 +16,7 @@ import styles from './AppShell.module.css';
  * sends signed-out visitors to the login page (remembering where they were going).
  *
  * The session lives in HttpOnly cookies, so the cached user can be missing while the
- * session is fine (signed in from another tab, or via Google / GitHub). When the session
+ * session is fine (signed in from another tab, or via GitHub). When the session
  * hint cookie is there, the user is loaded once from the API before deciding.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {

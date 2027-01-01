@@ -3,7 +3,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { randomBytes, timingSafeEqual } from 'crypto';
 import { Pool } from 'pg';
 import type { TwoFactorChallengeResponse, User } from '@asteai/types';
 import { DB_POOL, withTransaction } from '../../../database/database.module';
@@ -12,7 +12,7 @@ import { ACCOUNT_ACTIVE_SQL, BlockColumns, isBlocked } from '../account-status';
 import { resetUnverifiedAccess } from '../unverified-account';
 import type { AuthTokens, SessionMeta } from '../auth.service';
 import { TwoFactorService } from '../two-factor.service';
-import { OAuthProfile, OAuthProviderName, OAuthProviderSpec, PROVIDER_SPECS } from './oauth-providers';
+import { OAUTH_PROVIDERS, OAuthProfile, OAuthProviderName, OAuthProviderSpec, PROVIDER_SPECS } from './oauth-providers';
 
 export const OAUTH_HTTP = 'OAUTH_HTTP';
 export const OAUTH_STATE_COOKIE = 'asteai_oauth';
@@ -29,7 +29,6 @@ interface StatePayload {
   purpose: typeof STATE_PURPOSE;
   provider: OAuthProviderName;
   state: string;
-  verifier?: string;
   next: string;
   /** Role for an account this sign-in creates (from the sign-up page); ignored for existing accounts. */
   role: SelfServeRole;
@@ -52,8 +51,6 @@ export function safeNext(next: unknown): string {
   return typeof next === 'string' && /^\/(?![/\\])/.test(next) && next.length <= 300 ? next : '/';
 }
 
-const b64url = (buf: Buffer) => buf.toString('base64url');
-
 function sameString(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
@@ -61,10 +58,10 @@ function sameString(a: string, b: string): boolean {
 }
 
 /**
- * Sign-in with Google or GitHub.
+ * Sign-in with GitHub.
  *
- * - `state` (CSRF) and the PKCE verifier live in a signed, HttpOnly, 10-minute cookie
- *   scoped to the OAuth path, so nothing is stored server-side between the two legs.
+ * - The signed, HttpOnly state cookie protects against CSRF for ten minutes
+ *   and is scoped to the OAuth path.
  * - A provider identity links to the account with the same email only when the provider
  *   says the email is verified; otherwise there is no sign-in at all.
  * - New accounts start verified, with no password (auth_provider = the provider), in the
@@ -82,12 +79,21 @@ export class OAuthService {
     @Optional() @Inject(OAUTH_HTTP) private readonly http: typeof fetch = fetch,
   ) {}
 
-  private credentials(provider: OAuthProviderName): { clientId: string; clientSecret: string } {
+  enabledProviders(): OAuthProviderName[] {
+    return OAUTH_PROVIDERS.filter((provider) => this.configuredCredentials(provider) !== null);
+  }
+
+  private configuredCredentials(provider: OAuthProviderName) {
     const key = provider.toUpperCase();
-    const clientId = this.config.get<string>(`${key}_CLIENT_ID`);
-    const clientSecret = this.config.get<string>(`${key}_CLIENT_SECRET`);
-    if (!clientId || !clientSecret) throw new NotFoundException(`${provider} sign-in is not enabled`);
-    return { clientId, clientSecret };
+    const clientId = this.config.get<string>(`${key}_CLIENT_ID`)?.trim();
+    const clientSecret = this.config.get<string>(`${key}_CLIENT_SECRET`)?.trim();
+    return clientId && clientSecret ? { clientId, clientSecret } : null;
+  }
+
+  private credentials(provider: OAuthProviderName): { clientId: string; clientSecret: string } {
+    const credentials = this.configuredCredentials(provider);
+    if (!credentials) throw new NotFoundException(`${provider} sign-in is not enabled`);
+    return credentials;
   }
 
   redirectUri(provider: OAuthProviderName): string {
@@ -98,8 +104,7 @@ export class OAuthService {
   start(provider: OAuthProviderName, next: unknown, role?: unknown): OAuthStart {
     const spec = PROVIDER_SPECS[provider];
     const { clientId } = this.credentials(provider);
-    const state = b64url(randomBytes(24));
-    const verifier = spec.pkce ? b64url(randomBytes(32)) : undefined;
+    const state = randomBytes(24).toString('base64url');
 
     const params = new URLSearchParams({
       client_id: clientId,
@@ -108,14 +113,9 @@ export class OAuthService {
       scope: spec.scope,
       state,
     });
-    if (verifier) {
-      params.set('code_challenge', b64url(createHash('sha256').update(verifier).digest()));
-      params.set('code_challenge_method', 'S256');
-    }
-    if (provider === 'google') params.set('prompt', 'select_account');
 
     const payload: StatePayload = {
-      purpose: STATE_PURPOSE, provider, state, verifier, next: safeNext(next), role: selfServeRole(role),
+      purpose: STATE_PURPOSE, provider, state, next: safeNext(next), role: selfServeRole(role),
     };
     const stateCookie = this.jwt.sign(payload, { expiresIn: OAUTH_STATE_TTL_S });
     return { url: `${spec.authorizeUrl}?${params}`, stateCookie };
@@ -132,7 +132,7 @@ export class OAuthService {
     if (typeof code !== 'string' || !code || code.length > 2000) throw new UnauthorizedException('oauth_code');
 
     const spec = PROVIDER_SPECS[provider];
-    const accessToken = await this.exchangeCode(provider, spec, code, saved.verifier);
+    const accessToken = await this.exchangeCode(provider, spec, code);
     let profile: OAuthProfile;
     try {
       profile = await spec.fetchProfile(accessToken, this.http);
@@ -159,7 +159,7 @@ export class OAuthService {
   }
 
   private async exchangeCode(
-    provider: OAuthProviderName, spec: OAuthProviderSpec, code: string, verifier?: string,
+    provider: OAuthProviderName, spec: OAuthProviderSpec, code: string,
   ): Promise<string> {
     const { clientId, clientSecret } = this.credentials(provider);
     const body = new URLSearchParams({
@@ -169,7 +169,6 @@ export class OAuthService {
       client_secret: clientSecret,
       redirect_uri: this.redirectUri(provider),
     });
-    if (verifier) body.set('code_verifier', verifier);
     let json: { access_token?: unknown } | null = null;
     try {
       const res = await this.http(spec.tokenUrl, {

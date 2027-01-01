@@ -83,11 +83,13 @@
 
 .passwordWrap { position: relative; }
 .passwordWrap .input { padding-right: 76px; }
-.reveal {
+.passwordWrap .reveal {
   position: absolute;
   top: 50%;
   right: 6px;
   transform: translateY(-50%);
+}
+.reveal {
   min-height: 32px;
   padding: 4px 10px;
   border: 0;
@@ -215,7 +217,7 @@
   border: 1px dashed var(--line-2);
   border-radius: 12px;
 }
-.demoLabel { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--fg-3); }
+.demoLabel { font-size: .8rem; font-weight: 700; color: var(--fg-3); }
 .demoPills { display: flex; flex-wrap: wrap; gap: 6px; }
 .demoPill {
   padding: 6px 10px;

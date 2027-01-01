@@ -61,9 +61,9 @@ export function ForgotForm() {
   return (
     <div className={styles.card}>
       <div>
-        <h1 className={styles.title}>Forgot your password?</h1>
+        <h1 className={styles.title}>Set or reset your password</h1>
         <p className={styles.subtitle}>
-          Enter the email you use for AsteAI and we’ll send you a link to choose a new one.
+          Enter the email you use for AsteAI. We’ll send you a link to choose a password for your existing account.
         </p>
       </div>
 
